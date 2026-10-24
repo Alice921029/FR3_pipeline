@@ -1,0 +1,4 @@
+numpy>=1.23.5,<2
+scipy>=1.10,<2
+Pillow>=9.5
+trimesh>=4.0.8,<5

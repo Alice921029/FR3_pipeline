@@ -1,0 +1,132 @@
+diff --git a/SAM-6D/Instance_Segmentation_Model/run_inference_custom.py b/SAM-6D/Instance_Segmentation_Model/run_inference_custom.py
+index 850e5cb..cb07fbb 100644
+--- a/SAM-6D/Instance_Segmentation_Model/run_inference_custom.py
++++ b/SAM-6D/Instance_Segmentation_Model/run_inference_custom.py
+@@ -22,7 +22,6 @@ from torchvision.utils import save_image
+ import torchvision.transforms as T
+ import cv2
+ import imageio
+-import distinctipy
+ from skimage.feature import canny
+ from skimage.morphology import binary_dilation
+ from segment_anything.utils.amg import rle_to_mask
+@@ -43,10 +42,11 @@ inv_rgb_transform = T.Compose(
+     )
+ 
+ def visualize(rgb, detections, save_path="tmp.png"):
++    if not detections:
++        raise RuntimeError("SAM-6D found no matching objects; inspect RGB, CAD templates and segmentation thresholds.")
+     img = rgb.copy()
+     gray = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2GRAY)
+     img = cv2.cvtColor(gray, cv2.COLOR_GRAY2RGB)
+-    colors = distinctipy.get_colors(len(detections))
+     alpha = 0.33
+ 
+     best_score = 0.
+@@ -58,12 +58,9 @@ def visualize(rgb, detections, save_path="tmp.png"):
+     mask = rle_to_mask(best_det["segmentation"])
+     edge = canny(mask)
+     edge = binary_dilation(edge, np.ones((2, 2)))
+-    obj_id = best_det["category_id"]
+-    temp_id = obj_id - 1
+-
+-    r = int(255*colors[temp_id][0])
+-    g = int(255*colors[temp_id][1])
+-    b = int(255*colors[temp_id][2])
++    # This custom-data demo uses one CAD. Keep its mask color stable across views
++    # and runs; display color does not encode confidence or pose quality.
++    r, g, b = (30, 230, 80)
+     img[mask, 0] = alpha*r + (1 - alpha)*img[mask, 0]
+     img[mask, 1] = alpha*g + (1 - alpha)*img[mask, 1]
+     img[mask, 2] = alpha*b + (1 - alpha)*img[mask, 2]   
+@@ -224,4 +221,4 @@ if __name__ == "__main__":
+     run_inference(
+         args.segmentor_model, args.output_dir, args.cad_path, args.rgb_path, args.depth_path, args.cam_path, 
+         stability_score_thresh=args.stability_score_thresh,
+-    )
+\ No newline at end of file
++    )
+diff --git a/SAM-6D/Pose_Estimation_Model/model/pointnet2/_ext_src/include/cuda_utils.h b/SAM-6D/Pose_Estimation_Model/model/pointnet2/_ext_src/include/cuda_utils.h
+index d4c4bb4..b5201dc 100644
+--- a/SAM-6D/Pose_Estimation_Model/model/pointnet2/_ext_src/include/cuda_utils.h
++++ b/SAM-6D/Pose_Estimation_Model/model/pointnet2/_ext_src/include/cuda_utils.h
+@@ -15,6 +15,13 @@
+ 
+ #include <vector>
+ 
++// MSVC uses __FUNCSIG__ for diagnostic function names.
++#ifdef _MSC_VER
++#define PN2_FUNCTION_NAME __FUNCSIG__
++#else
++#define PN2_FUNCTION_NAME __PRETTY_FUNCTION__
++#endif
++
+ #define TOTAL_THREADS 512
+ 
+ inline int opt_n_threads(int work_size) {
+@@ -37,7 +44,7 @@ inline dim3 opt_block_config(int x, int y) {
+     cudaError_t err = cudaGetLastError();                             \
+     if (cudaSuccess != err) {                                         \
+       fprintf(stderr, "CUDA kernel failed : %s\n%s at L:%d in %s\n",  \
+-              cudaGetErrorString(err), __PRETTY_FUNCTION__, __LINE__, \
++              cudaGetErrorString(err), PN2_FUNCTION_NAME, __LINE__, \
+               __FILE__);                                              \
+       exit(-1);                                                       \
+     }                                                                 \
+diff --git a/SAM-6D/Pose_Estimation_Model/model/pointnet2/setup.py b/SAM-6D/Pose_Estimation_Model/model/pointnet2/setup.py
+index ebc9448..ff7ee4b 100644
+--- a/SAM-6D/Pose_Estimation_Model/model/pointnet2/setup.py
++++ b/SAM-6D/Pose_Estimation_Model/model/pointnet2/setup.py
+@@ -20,7 +20,7 @@ setup(
+         CUDAExtension(
+             name='pointnet2._ext',
+             sources=_ext_sources,
+-            include_dirs = [os.path.join(_ext_src_root, "include")],
++            include_dirs = [os.path.abspath(os.path.join(_ext_src_root, "include"))],
+             extra_compile_args={
+                 # "cxx": ["-O2", "-I{}".format("{}/include".format(_ext_src_root))],
+                 # "nvcc": ["-O2", "-I{}".format("{}/include".format(_ext_src_root))],
+diff --git a/SAM-6D/Pose_Estimation_Model/run_inference_custom.py b/SAM-6D/Pose_Estimation_Model/run_inference_custom.py
+index 1a77005..1624da7 100644
+--- a/SAM-6D/Pose_Estimation_Model/run_inference_custom.py
++++ b/SAM-6D/Pose_Estimation_Model/run_inference_custom.py
+@@ -242,6 +242,8 @@ def get_test_data(rgb_path, depth_path, cam_path, cad_path, seg_path, det_score_
+         all_dets.append(inst)
+ 
+     ret_dict = {}
++    if not all_cloud:
++        raise RuntimeError("No detections with enough valid depth; inspect detection_ism.json and depth.png.")
+     ret_dict['pts'] = torch.stack(all_cloud).cuda()
+     ret_dict['rgb'] = torch.stack(all_rgb).cuda()
+     ret_dict['rgb_choose'] = torch.stack(all_rgb_choose).cuda()
+diff --git a/SAM-6D/Render/render_custom_templates.py b/SAM-6D/Render/render_custom_templates.py
+index 8252db4..3d824d8 100644
+--- a/SAM-6D/Render/render_custom_templates.py
++++ b/SAM-6D/Render/render_custom_templates.py
+@@ -12,6 +12,8 @@ parser.add_argument('--output_dir', help="The path to save CAD templates")
+ parser.add_argument('--normalize', default=True, help="Whether to normalize CAD model or not")
+ parser.add_argument('--colorize', default=False, help="Whether to colorize CAD model or not")
+ parser.add_argument('--base_color', default=0.05, help="The base color used in CAD model")
++parser.add_argument('--base_color_rgb', type=float, nargs=3, default=None,
++                    help="Optional linear RGB material color for an untextured CAD")
+ args = parser.parse_args()
+ 
+ # set the cnos camera path
+@@ -53,8 +55,8 @@ for idx, cam_pose in enumerate(cam_poses):
+     obj.set_cp("category_id", 1)
+ 
+     # assigning material colors to untextured objects
+-    if args.colorize:
+-        color = [args.base_color, args.base_color, args.base_color, 0.]
++    if args.colorize or args.base_color_rgb is not None:
++        color = list(args.base_color_rgb) + [1.] if args.base_color_rgb is not None else [args.base_color, args.base_color, args.base_color, 1.]
+         material = bproc.material.create('obj')
+         material.set_principled_shader_value('Base Color', color)
+         obj.set_material(0, material)
+@@ -94,4 +96,4 @@ for idx, cam_pose in enumerate(cam_poses):
+     
+     # save nocs
+     xyz_0 = 2*(data["nocs"][0][..., :3] - 0.5)
+-    np.save(os.path.join(save_fpath,'xyz_'+str(idx)+'.npy'), xyz_0.astype(np.float16))
+\ No newline at end of file
++    np.save(os.path.join(save_fpath,'xyz_'+str(idx)+'.npy'), xyz_0.astype(np.float16))

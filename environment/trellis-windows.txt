@@ -1,0 +1,20 @@
+# Windows x64 / Python 3.10. PyTorch is installed separately from its CUDA index.
+setuptools==75.8.2
+numpy==1.26.4
+pillow==10.4.0
+scipy==1.15.2
+trimesh==4.6.6
+matplotlib==3.10.1
+easydict==1.13
+plyfile==1.1
+einops==0.8.1
+safetensors==0.5.3
+huggingface-hub==0.30.2
+transformers==4.50.3
+rembg==2.0.65
+onnxruntime==1.21.0
+opencv-python-headless==4.11.0.86
+open3d==0.19.0
+spconv-cu124==2.3.8
+kaolin @ https://nvidia-kaolin.s3.us-east-2.amazonaws.com/torch-2.5.1_cu124/kaolin-0.17.0-cp310-cp310-win_amd64.whl
+utils3d @ https://github.com/EasternJournalist/utils3d/archive/9a4eb15e4021b67b12c460c7057d642626897ec8.zip

@@ -1,0 +1,15 @@
+{
+  "name": "my_object",
+  "reference_images": ["data/my_object/front.png", "data/my_object/side.png"],
+  "reference_masks": [],
+  "query": {
+    "rgb": "data/my_object/rgb.png",
+    "depth": "data/my_object/depth.png",
+    "camera": "data/my_object/camera.json",
+    "mask": null,
+    "target_box": null
+  },
+  "scale": {"method": "known_dimension", "axis": "longest", "size_mm": 120.0},
+  "trellis": {"seed": 42, "steps": 12},
+  "existing_mesh": null
+}

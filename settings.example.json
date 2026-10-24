@@ -1,0 +1,8 @@
+{
+  "sam6d_python": "C:/path/to/sam6d/python.exe",
+  "sam6d_root": "third_party/SAM-6D/SAM-6D",
+  "trellis_python": "C:/path/to/TRELLIS_Windows/env/python.exe",
+  "trellis_root": "C:/path/to/TRELLIS_Windows",
+  "blender": "C:/path/to/blender-3.3.1-windows-x64/blender.exe",
+  "pem_batch_size": 2
+}

@@ -1,0 +1,25 @@
+{
+  "baseline": "SHA256 of existing locally installed SAM-6D checkpoints; not an upstream-signed manifest",
+  "files": [
+    {
+      "path": "Instance_Segmentation_Model/checkpoints/segment-anything/sam_vit_h_4b8939.pth",
+      "sha256": "a7bf3b02f3ebf1267aba913ff637d9a2d5c33d3173bb679e46d9f338c26f262e",
+      "url": "https://dl.fbaipublicfiles.com/segment_anything/sam_vit_h_4b8939.pth"
+    },
+    {
+      "path": "Instance_Segmentation_Model/checkpoints/dinov2/dinov2_vitl14_pretrain.pth",
+      "sha256": "d5383ea8f4877b2472eb973e0fd72d557c7da5d3611bd527ceeb1d7162cbf428",
+      "url": "https://dl.fbaipublicfiles.com/dinov2/dinov2_vitl14/dinov2_vitl14_pretrain.pth"
+    },
+    {
+      "path": "Pose_Estimation_Model/checkpoints/mae_pretrain_vit_base.pth",
+      "sha256": "aec5f0b68e5f3193a00b07bc65a37440db549c15b36b8bea242606cc40c4bc5d",
+      "url": "https://dl.fbaipublicfiles.com/mae/pretrain/mae_pretrain_vit_base.pth"
+    },
+    {
+      "path": "Pose_Estimation_Model/checkpoints/sam-6d-pem-base.pth",
+      "sha256": "19885cc1a9dbb71159830e38ec09c6e8804f5b21834fad2a6dba127e93372c59",
+      "gdrive_id": "1joW9IvwsaRJYxoUmGo68dBVg-HcFNyI7"
+    }
+  ]
+}

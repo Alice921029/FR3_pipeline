@@ -1,0 +1,165 @@
+{
+  "date": "2026-10-24",
+  "timezone": "Asia/Taipei",
+  "platform": "Windows; RTX 4060 Ti 16GB",
+  "run_id": "20261024_163452_095830_mug_demo",
+  "completed": true,
+  "timings_seconds": {
+    "target_mask": 6.037,
+    "trellis": 33.827,
+    "templates": 18.899,
+    "segment": 17.415,
+    "pose": 6.104
+  },
+  "scale": {
+    "method": "depth_fit",
+    "quality": "estimated",
+    "mask_iou_approx": 0.7914781530833591,
+    "median_surface_residual_mm": 1.8511809267568529,
+    "median_depth_residual_mm": 6.580594464206513,
+    "max_residual_mm": 7.185352956764284,
+    "valid_depth_fraction": 1.0,
+    "scale_bounds_mm_per_unit": [
+      140.50396004001016,
+      843.0237602400609
+    ],
+    "alignment_R": [
+      [
+        -0.9999791762891325,
+        -0.005976591105240886,
+        0.00243461431616706
+      ],
+      [
+        -0.0049813479837871565,
+        0.4749939493188069,
+        -0.8799749623044882
+      ],
+      [
+        0.004102823463439533,
+        -0.8799687656214181,
+        -0.4750138296621936
+      ]
+    ],
+    "alignment_t_mm": [
+      12.149951720703545,
+      -2.4047691334263472,
+      355.06480388192074
+    ],
+    "accepted": true,
+    "ground_truth_used": false,
+    "candidate_count": 24,
+    "passing_candidates": 4,
+    "limitation": "Partial-view similarity fit; shape errors, occlusion and symmetries can bias scale. Validate against a measured dimension for precision work.",
+    "source_center": [
+      -0.0019086375832557678,
+      -0.0080503448843956,
+      -0.003998160362243652
+    ],
+    "source_to_mm_scale": 297.9272147984878,
+    "model_extents_mm": [
+      88.37289190052061,
+      140.78427702862467,
+      93.23534079992788
+    ],
+    "source_to_model_mm": [
+      [
+        297.9272147984878,
+        0,
+        0,
+        0.5686350792391077
+      ],
+      [
+        0,
+        297.9272147984878,
+        0,
+        2.3984168295752353
+      ],
+      [
+        0,
+        0,
+        297.9272147984878,
+        1.1911607810409643
+      ],
+      [
+        0,
+        0,
+        0,
+        1
+      ]
+    ],
+    "model_frame": "Original mesh axes; origin at source bounding-box center; millimeters"
+  },
+  "pose": {
+    "score": 0.6262266635894775,
+    "score_is_probability": false,
+    "R": [
+      [
+        0.2079218626022339,
+        0.9781447649002075,
+        0.0003830334171652794
+      ],
+      [
+        0.48145419359207153,
+        -0.10200057923793793,
+        -0.8705157041549683
+      ],
+      [
+        -0.8514521718025208,
+        0.18118369579315186,
+        -0.4921402335166931
+      ]
+    ],
+    "t_mm": [
+      6.691033363342285,
+      4.253991603851318,
+      352.49981689453125
+    ],
+    "T_camera_object_m": [
+      [
+        0.2079218626022339,
+        0.9781447649002075,
+        0.0003830334171652794,
+        0.006691033363342285
+      ],
+      [
+        0.48145419359207153,
+        -0.10200057923793793,
+        -0.8705157041549683,
+        0.004253991603851318
+      ],
+      [
+        -0.8514521718025208,
+        0.18118369579315186,
+        -0.4921402335166931,
+        0.35249981689453125
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "coordinate_frame": "OpenCV camera: X right, Y down, Z forward; centered CAD frame",
+    "formula": "p_camera_mm = R @ p_model_mm + t_mm",
+    "candidate_count": 4,
+    "selection": "Highest SAM-6D score among poses passing RGB-D consistency checks",
+    "validation": {
+      "accepted": true,
+      "median_surface_residual_mm": 1.194926132924517,
+      "median_depth_residual_mm": 3.0475335102618146,
+      "mask_iou_approx": 0.7852801051421061,
+      "max_residual_mm": 11.4351263237222,
+      "meaning": "Consistency with observed RGB-D, not ground-truth pose accuracy"
+    },
+    "target_constrained": true,
+    "scale_report": "scale_report.json",
+    "robot_base_calibrated": false
+  },
+  "template_validation": {
+    "complete": true,
+    "count": 42,
+    "max_p99_reprojection_px": 0.0002567398022325416,
+    "xyz_units": "mm"
+  }
+}
