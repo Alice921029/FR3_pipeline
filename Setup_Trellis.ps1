@@ -1,9 +1,10 @@
-param([string]$ModelRoot = "$env:USERPROFILE\Documents\TRELLIS_Windows")
+param([string]$ModelRoot = "$env:USERPROFILE\Documents\TRELLIS_Windows", [string]$CondaExe)
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'scripts\windows_common.ps1')
 $taskPython = Join-Path $ModelRoot 'env\python.exe'
-$taskConda = Join-Path $env:USERPROFILE 'anaconda3\Scripts\conda.exe'
+$taskConda = Find-Fr3Conda $CondaExe
 if (-not (Test-Path -LiteralPath $taskPython)) {
-    if (-not (Test-Path -LiteralPath $taskConda)) { throw "Install Miniconda/Anaconda or create Python 3.10 at $taskPython first." }
+    if (-not $taskConda) { throw "Install Miniconda/Anaconda or provide -CondaExe." }
     & $taskConda create --prefix (Join-Path $ModelRoot 'env') --override-channels -c conda-forge python=3.10 pip -y
     if ($LASTEXITCODE -ne 0) { throw 'Could not create TRELLIS Python 3.10 environment.' }
 }

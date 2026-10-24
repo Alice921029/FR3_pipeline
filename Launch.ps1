@@ -1,11 +1,19 @@
-param([switch]$Check, [string]$Config)
+param([switch]$Check, [string]$Config, [switch]$Configure)
 $ErrorActionPreference = 'Stop'
 $taskSettingsPath = Join-Path $PSScriptRoot 'settings.local.json'
-if (-not (Test-Path -LiteralPath $taskSettingsPath)) {
-    $taskBootstrap = Join-Path $env:USERPROFILE 'anaconda3\python.exe'
-    if (-not (Test-Path -LiteralPath $taskBootstrap)) { throw 'Create settings.local.json from settings.example.json first. See README.md.' }
-    & $taskBootstrap (Join-Path $PSScriptRoot 'scripts\configure_local.py')
-    if ($LASTEXITCODE -ne 0) { throw 'Local configuration failed. See README.md.' }
+. (Join-Path $PSScriptRoot 'scripts\windows_common.ps1')
+$taskProblems = @('Settings not configured')
+if (Test-Path -LiteralPath $taskSettingsPath) {
+    try {
+        $taskExisting = Get-Content -LiteralPath $taskSettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $taskProblems = @(Get-Fr3SettingsErrors $taskExisting $PSScriptRoot)
+    } catch { $taskProblems = @($_.Exception.Message) }
+}
+if ($Configure -or $taskProblems.Count) {
+    if ($Config) { throw "Environment is not configured. Open Run_Pipeline.cmd first. $($taskProblems -join '; ')" }
+    & (Join-Path $PSScriptRoot 'Configure.ps1') -SettingsPath $taskSettingsPath
+    if ($LASTEXITCODE -eq 2) { return }
+    if (-not (Test-Path -LiteralPath $taskSettingsPath)) { throw 'Setup was not completed. Open Run_Pipeline.cmd to try again.' }
 }
 $taskSettings = Get-Content -LiteralPath $taskSettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $taskPython = $taskSettings.sam6d_python
