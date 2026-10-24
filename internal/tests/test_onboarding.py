@@ -93,8 +93,19 @@ class Onboarding(unittest.TestCase):
         self.assertNotIn('src="pose_overlay.png"',html)
 
     def test_bundled_example_is_portable_and_complete(self):
-        folder=Path(__file__).resolve().parents[1]/'examples/mug'
+        folder=Path(__file__).resolve().parents[2]/'examples/mug'
         job=read_json(folder/'job.json')
         for value in job['reference_images']+[job['query'][key] for key in ('rgb','depth','camera')]:
             self.assertFalse(Path(value).is_absolute())
             self.assertTrue((folder/value).is_file())
+
+    def test_user_launchers_point_to_existing_internal_scripts(self):
+        import re
+        root=Path(__file__).resolve().parents[2]
+        for name in ('Run_Pipeline.cmd','Setup_Pipeline.cmd'):
+            text=(root/name).read_text(encoding='utf-8')
+            targets=re.findall(r'%~dp0([^"\r\n]+\.ps1)',text)
+            self.assertEqual(len(targets),1,name)
+            self.assertTrue((root/targets[0].replace('\\','/')).is_file(),name)
+        self.assertTrue((root/'internal/run_pipeline.py').is_file())
+        self.assertFalse((root/'run_pipeline.py').exists())

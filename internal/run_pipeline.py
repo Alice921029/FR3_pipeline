@@ -9,7 +9,8 @@ import sys
 import time
 import traceback
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
+CODE = Path(__file__).resolve().parent
 
 
 def resolve_config(config_path, settings_path):
@@ -119,7 +120,7 @@ def main():
         save()
         env = os.environ.copy()
         env.update(PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8", OMP_NUM_THREADS="4", OPENBLAS_NUM_THREADS="4")
-        env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = str(CODE) + os.pathsep + env.get("PYTHONPATH", "")
         if extra:
             env.update({k: str(v) for k, v in extra.items()})
         start = time.perf_counter()
@@ -186,7 +187,7 @@ def main():
         Image.fromarray(np.rint(depth).astype(np.uint16)).save(query_dir / "depth.png")
         write_json(query_dir / "camera.json", {"cam_K": K.flatten().tolist(), "depth_scale": 1.0})
         code = Path(settings["sam6d_root"])
-        worker = [settings["sam6d_python"], ROOT / "fr3/sam_worker.py", "--code", code]
+        worker = [settings["sam6d_python"], CODE / "fr3/sam_worker.py", "--code", code]
         mask_path = job["query"].get("mask")
         if not mask_path and job["query"].get("target_box"):
             mask_path = query_dir / "target_mask.png"
@@ -202,7 +203,7 @@ def main():
         else:
             trellis_root = Path(settings["trellis_root"])
             native_env = {"PATH": str(trellis_root / "env/Library/bin") + os.pathsep + str(trellis_root / "env/Scripts") + os.pathsep + os.environ.get("PATH", "")}
-            run("trellis", [settings["trellis_python"], ROOT / "fr3/trellis_worker.py", "--job", out / "job.resolved.json",
+            run("trellis", [settings["trellis_python"], CODE / "fr3/trellis_worker.py", "--job", out / "job.resolved.json",
                 "--settings", out / "settings.resolved.json", "--output", out / "generation"], native_env)
             mesh_path = out / "generation/raw_mesh.ply"
         status["current_stage"] = "scale"
@@ -242,7 +243,7 @@ def main():
             status["prepared"] = True
         else:
             poses = code / "Instance_Segmentation_Model/utils/poses/predefined_poses/cam_poses_level0.npy"
-            key = sha256(cad / "model_mm.ply") + sha256(ROOT / "fr3/render_templates.py") + sha256(poses) + str(color) + sha256(settings["blender"])
+            key = sha256(cad / "model_mm.ply") + sha256(CODE / "fr3/render_templates.py") + sha256(poses) + str(color) + sha256(settings["blender"])
             import hashlib
             cache = ROOT / "cache/templates" / hashlib.sha256(key.encode()).hexdigest()
             required = [cache / ("%s_%d.%s" % (prefix, i, ext)) for i in range(42)
@@ -259,7 +260,7 @@ def main():
             if not cached:
                 cache.mkdir(parents=True, exist_ok=True)
                 run("templates", [settings["blender"], "--background", "--threads", "4", "--python-exit-code", "1",
-                     "--python", ROOT / "fr3/render_templates.py"],
+                     "--python", CODE / "fr3/render_templates.py"],
                     {"FR3_CAD": cad / "model_mm.ply", "FR3_POSES": poses, "FR3_TEMPLATE_OUTPUT": cache,
                      "FR3_COLOR": ",".join(map(str, color))})
                 validate_templates(cache, mesh.bounds, verify_hashes=False)

@@ -6,7 +6,8 @@ from pathlib import Path
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
+INTERNAL = Path(__file__).resolve().parents[1]
 
 
 def main():
@@ -27,7 +28,7 @@ def main():
     trellis = "import torch,xformers.ops; import spconv.pytorch as sp; from trellis import models; d=models.SLatMeshDecoder; q=torch.randn(1,8,2,64,device='cuda',dtype=torch.float16); assert torch.isfinite(xformers.ops.memory_efficient_attention(q,q,q)).all(); coords=torch.tensor([[0,1,1,1],[0,1,1,2],[0,1,2,1]],device='cuda',dtype=torch.int32); x=sp.SparseConvTensor(torch.randn(3,4,device='cuda'),coords,[4,4,4],1); y=sp.SubMConv3d(4,4,3,padding=1).cuda()(x); assert torch.isfinite(y.features).all(); print('TRELLIS',torch.__version__,torch.cuda.get_device_name(0),'kernels OK')"
     subprocess.run([path("trellis_python"), "-c", trellis], env=env, check=True)
     subprocess.run([path("blender"), "--background", "--version"], stdout=subprocess.DEVNULL, check=True)
-    print("Environment CUDA kernel checks passed. Use run_pipeline.py --check for a specific input job.")
+    print("Environment CUDA kernel checks passed. Use Run_Pipeline.cmd -Config <job.json> -Check for a specific input job.")
 
 
 if __name__ == "__main__":

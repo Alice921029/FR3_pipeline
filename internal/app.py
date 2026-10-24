@@ -11,7 +11,8 @@ from tkinter import filedialog, messagebox, ttk
 
 from PIL import Image, ImageTk
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
+CODE = Path(__file__).resolve().parent
 
 
 class App:
@@ -112,7 +113,7 @@ class App:
         if self.running:
             messagebox.showinfo('執行中', '請等待工作完成後再變更環境。')
             return
-        subprocess.Popen(['powershell.exe', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', str(ROOT / 'Configure.ps1')],
+        subprocess.Popen(['powershell.exe', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', str(CODE / 'windows/Configure.ps1')],
                          cwd=ROOT, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
     def edit_camera(self):
@@ -284,7 +285,7 @@ class App:
 
         def work():
             try:
-                command = [sys.executable, "-u", str(ROOT / "run_pipeline.py"), "--config", str(config)]
+                command = [sys.executable, "-u", str(CODE / "run_pipeline.py"), "--config", str(config)]
                 if check:
                     command.append("--check")
                 proc = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

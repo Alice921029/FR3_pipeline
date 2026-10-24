@@ -1,12 +1,14 @@
 param(
     [string]$Environment = "$env:USERPROFILE\anaconda3\envs\sam6d",
-    [string]$SamRepository = "$PSScriptRoot\third_party\SAM-6D",
+    [string]$SamRepository = "$PSScriptRoot\..\..\third_party\SAM-6D",
     [string]$CudaToolkit,
     [string]$CudaArchitectures,
     [string]$CondaExe
 )
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'scripts\windows_common.ps1')
+$taskInternalRoot = Split-Path -Parent $PSScriptRoot
+$taskProjectRoot = Split-Path -Parent $taskInternalRoot
+. (Join-Path $PSScriptRoot 'windows_common.ps1')
 $taskConda = Find-Fr3Conda $CondaExe
 if (-not $taskConda) { throw 'Conda not found. Install Miniconda/Anaconda or provide -CondaExe.' }
 if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) { Enter-Fr3Compiler }
@@ -26,10 +28,10 @@ function Invoke-SamPython {
     if ($LASTEXITCODE -ne 0) { throw "SAM-6D setup failed ($LASTEXITCODE)." }
 }
 if (-not (Test-Path -LiteralPath $SamRepository)) {
-    Invoke-SamPython (Join-Path $PSScriptRoot 'scripts\fetch_sam6d.py') --destination $SamRepository
+    Invoke-SamPython (Join-Path $taskInternalRoot 'scripts\fetch_sam6d.py') --destination $SamRepository
 }
 Invoke-SamPython -m pip install torch==2.0.0 torchvision==0.15.1 xformers==0.0.18 --index-url https://download.pytorch.org/whl/cu118
-Invoke-SamPython -m pip install -r (Join-Path $PSScriptRoot 'environment\sam6d-windows.txt')
+Invoke-SamPython -m pip install -r (Join-Path $taskInternalRoot 'environment\sam6d-windows.txt')
 if (-not $CudaArchitectures) {
     $CudaArchitectures = (& $taskPython -c "import torch; print('.'.join(map(str, torch.cuda.get_device_capability())))" | Select-Object -Last 1).Trim()
     if ($LASTEXITCODE -ne 0 -or $CudaArchitectures -notmatch '^\d+\.\d+$') { throw 'Could not detect GPU compute capability.' }
@@ -39,5 +41,5 @@ $env:PATH = (Join-Path $CudaToolkit 'bin') + ';' + $env:PATH
 $env:TORCH_CUDA_ARCH_LIST = $CudaArchitectures
 Push-Location (Join-Path $SamRepository 'SAM-6D\Pose_Estimation_Model\model\pointnet2')
 try { Invoke-SamPython -m pip install . --no-build-isolation } finally { Pop-Location }
-Invoke-SamPython (Join-Path $PSScriptRoot 'scripts\fetch_sam6d_weights.py') --root (Join-Path $SamRepository 'SAM-6D')
-Write-Output 'SAM-6D setup finished. Configure settings.local.json including a Blender 3.3.1 executable; run scripts/doctor.py.'
+Invoke-SamPython (Join-Path $taskInternalRoot 'scripts\fetch_sam6d_weights.py') --root (Join-Path $SamRepository 'SAM-6D')
+Write-Output 'SAM-6D setup finished. Configure settings.local.json including a Blender 3.3.1 executable; run internal/scripts/doctor.py.'

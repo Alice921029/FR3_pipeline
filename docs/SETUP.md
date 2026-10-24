@@ -6,12 +6,12 @@
 
 已驗證 Windows + RTX 4060 Ti 16 GB。SAM6D 使用 Python 3.9.23、Torch 2.0.0 cu118；Trellis 使用 Python 3.10、Torch 2.5.1 cu124、xformers 0.0.28.post3、Kaolin 0.17、spconv 2.3.8。兩個模型依序在不同程序執行，不需手動切換。
 
-Install_Pipeline.ps1 串接所有專案安裝步驟，首次設定視窗會代為呼叫。前置軟體是 Git、Conda、NVIDIA 驅動、VS Build Tools 2022（MSVC v143 14.38、Windows SDK）。它會在獨立環境安裝 CUDA 11.8 編譯套件，不必另改系統 CUDA。
+internal/windows/Install_Pipeline.ps1 串接所有專案安裝步驟，首次設定視窗會代為呼叫。前置軟體是 Git、Conda、NVIDIA 驅動、VS Build Tools 2022（MSVC v143 14.38、Windows SDK）。它會在獨立環境安裝 CUDA 11.8 編譯套件，不必另改系統 CUDA。
 
 ```powershell
-.\Install_Pipeline.ps1 -CheckOnly
-.\Install_Pipeline.ps1
-.\Install_Pipeline.ps1 -RuntimeRoot D:\FR3_runtime -CondaExe D:\miniconda3\Scripts\conda.exe
+.\internal\windows\Install_Pipeline.ps1 -CheckOnly
+.\internal\windows\Install_Pipeline.ps1
+.\internal\windows\Install_Pipeline.ps1 -RuntimeRoot D:\FR3_runtime -CondaExe D:\miniconda3\Scripts\conda.exe
 ```
 
 CheckOnly 不安裝、不改設定。預設目錄為使用者 LocalAppData/FR3_pipeline/runtime，GPU 檢查通過後才儲存設定。支援偵測常見 Anaconda/Miniconda/Miniforge，及 VS Installer 記錄的 MSVC 14.38。會偵測 GPU compute capability，但固定版本不能保證支援所有新舊 GPU。
@@ -32,16 +32,16 @@ Setup_SAM6D.ps1、Setup_Trellis.ps1 保留作維護子步驟。**乾淨的新電
 
 ## 設定與 CLI
 
-首次設定視窗保存 settings.local.json。settings.example.json 供無介面部署使用。設定相對路徑相對於設定檔，工作相對路徑相對於工作 JSON。sam6d_root 直接包含 Instance_Segmentation_Model 與 Pose_Estimation_Model。
+首次設定視窗保存根目錄的 settings.local.json。internal/config/settings.example.json 與 job.example.json 供無介面部署使用，複製到根目錄再填入自己的路徑。設定相對路徑相對於設定檔，工作相對路徑相對於工作 JSON。sam6d_root 直接包含 Instance_Segmentation_Model 與 Pose_Estimation_Model。
 
 ```powershell
-.\Launch.ps1 -Configure
-& '你的sam6d/python.exe' scripts/doctor.py
-.\Launch.ps1 -Config .\examples\mug\job.json -Check
-.\Launch.ps1 -Config .\examples\mug\job.json
+.\Setup_Pipeline.cmd
+& '你的sam6d/python.exe' internal/scripts/doctor.py
+.\Run_Pipeline.cmd -Config .\examples\mug\job.json -Check
+.\Run_Pipeline.cmd -Config .\examples\mug\job.json
 ```
 
-doctor 執行實際 GPU kernels；-Check 只檢查工作的檔案與數值，不執行模型。run_pipeline.py 可加 --prepare-only 只建立/校正模型；--output 指定全新目錄。existing_mesh 可重用前次原始網格。程式不覆蓋既有 run；模型、尺度或渲染來源改變後重建模板。
+doctor 執行實際 GPU kernels；-Check 只檢查工作的檔案與數值，不執行模型。internal/run_pipeline.py 可加 --prepare-only 只建立/校正模型；--output 指定全新目錄。existing_mesh 可重用前次原始網格。程式不覆蓋既有 run；模型、尺度或渲染來源改變後重建模板。
 
 ## 共用與測試
 
@@ -53,8 +53,9 @@ doctor 執行實際 GPU kernels；-Check 只檢查工作的檔案與數值，不
 - 修改走 feature branch 與 PR；CPU、Windows 啟動及 GPU 測試分開記錄。
 
 ```powershell
-python -m unittest discover -s tests -v
-powershell -NoProfile -STA -File Configure.ps1 -SelfTest
+python -m pip install -r internal/requirements.txt
+python -m unittest discover -s internal/tests -t internal -v
+powershell -NoProfile -STA -File internal/windows/Configure.ps1 -SelfTest
 ```
 
 ## 故障排除
@@ -70,4 +71,4 @@ powershell -NoProfile -STA -File Configure.ps1 -SelfTest
 | 多圖生成變形 | 先試清晰完整的單張 RGBA，多圖不保證改善 |
 | GPU 記憶體不足 | 關閉其他 GPU 工作，維護人員可將 pem_batch_size 改為 1 |
 
-更多規格與來源：[INPUTS.md](INPUTS.md)、[VALIDATION.md](VALIDATION.md)、[THIRD_PARTY.md](../THIRD_PARTY.md)。
+更多規格與來源：[INPUTS.md](INPUTS.md)、[VALIDATION.md](VALIDATION.md)、[THIRD_PARTY.md](THIRD_PARTY.md)。

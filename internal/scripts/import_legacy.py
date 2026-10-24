@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 import shutil
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
+INTERNAL = Path(__file__).resolve().parents[1]
 
 
 def main():
@@ -37,7 +38,7 @@ def main():
     dest = ROOT / "mug_demo.local.json"
     dest.write_text(json.dumps(job, indent=2), encoding="utf-8")
     print("Imported reference RGBAs + independent query RGB-D; source folders unchanged.")
-    print("Run Launch.ps1 -Config " + str(dest))
+    print("Run Run_Pipeline.cmd -Config " + str(dest))
 
 
 if __name__ == "__main__":

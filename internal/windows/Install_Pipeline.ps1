@@ -1,11 +1,13 @@
 param(
     [string]$RuntimeRoot = "$env:LOCALAPPDATA\FR3_pipeline\runtime",
     [string]$CondaExe,
-    [string]$SettingsPath = "$PSScriptRoot\settings.local.json",
+    [string]$SettingsPath = "$PSScriptRoot\..\..\settings.local.json",
     [switch]$CheckOnly
 )
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'scripts\windows_common.ps1')
+$taskInternalRoot = Split-Path -Parent $PSScriptRoot
+$taskProjectRoot = Split-Path -Parent $taskInternalRoot
+. (Join-Path $PSScriptRoot 'windows_common.ps1')
 $RuntimeRoot = [IO.Path]::GetFullPath($RuntimeRoot)
 $taskConda = Find-Fr3Conda $CondaExe
 $taskCompiler = Find-Fr3VisualStudio
@@ -44,7 +46,7 @@ if (-not (Test-Path -LiteralPath $taskSettings.blender)) {
 Write-Output 'STEP 4/4: Check actual GPU kernels and save settings'
 $taskCandidate = Join-Path $RuntimeRoot 'settings.candidate.local.json'
 Save-Fr3Settings $taskSettings $taskCandidate
-& $taskSettings.sam6d_python (Join-Path $PSScriptRoot 'scripts\doctor.py') --settings $taskCandidate
+& $taskSettings.sam6d_python (Join-Path $taskInternalRoot 'scripts\doctor.py') --settings $taskCandidate
 if ($LASTEXITCODE -ne 0) { throw 'GPU environment checks failed. Existing settings.local.json was not replaced.' }
 Save-Fr3Settings $taskSettings $SettingsPath
 Write-Output 'INSTALL COMPLETE. Open Run_Pipeline.cmd. No conda activate or code edits are needed.'

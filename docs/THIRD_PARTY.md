@@ -15,7 +15,7 @@ SAM6D Windows 修正以 patch 保存，包括 MSVC 診斷巨集/標頭路徑、�
 
 請遵循各上游程式、checkpoint、資產及資料集的授權條款。本庫不重新上傳 NVIDIA YCB 資產、模型權重、Conda/Blender 二進位或先前場景資料。私有儲存庫不是第三方資料再散布的授權。
 
-examples/mug 僅附上既有 Isaac Sim 渲染的少量 RGB/RGBA、深度、相機內參與工作設定，供操作流程示範；沒有底層 USD/網格資產或 checkpoint。其來源與用途見 examples/README.md。
+examples/mug 僅附上既有 Isaac Sim 渲染的少量 RGB/RGBA、深度、相機內參與工作設定，供操作流程示範；沒有底層 USD/網格資產或 checkpoint。其來源與用途見 [examples/README.md](../examples/README.md)。
 
 舊資料對應：
 
