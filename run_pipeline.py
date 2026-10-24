@@ -60,7 +60,7 @@ def resolve_config(config_path, settings_path):
             raise ValueError("depth_fit requires query.mask or query.target_box to identify the object")
     else:
         raise ValueError("scale.method must be known_dimension or depth_fit")
-    refs = job.get("reference_images") or []
+    refs = job.get("reference_images") or ([] if job.get('existing_mesh') else [query['rgb']])
     job["reference_images"] = [str(file_path(p, config_path.parent)) for p in refs]
     masks = job.get("reference_masks") or []
     if masks and len(masks) != len(refs):
@@ -192,6 +192,11 @@ def main():
             mask_path = query_dir / "target_mask.png"
             run("target_mask", worker + ["--mode", "mask", "--rgb", query_dir / "rgb.png", "--output", mask_path,
                     "--box"] + job["query"]["target_box"])
+        from fr3.jobs import isolate_shared_reference
+        derived = isolate_shared_reference(job, job['query']['rgb'], mask_path, inputs)
+        if derived:
+            write_json(out / 'derived_references.json', derived)
+            write_json(out / 'job.resolved.json', job)
         if job.get("existing_mesh"):
             mesh_path = Path(job["existing_mesh"])
         else:
@@ -201,6 +206,7 @@ def main():
                 "--settings", out / "settings.resolved.json", "--output", out / "generation"], native_env)
             mesh_path = out / "generation/raw_mesh.ply"
         status["current_stage"] = "scale"
+        print('START scale', flush=True)
         save()
         mesh = load_mesh(mesh_path)
         center = mesh.bounds.mean(0)
@@ -269,6 +275,7 @@ def main():
                 ["--seg_path", out / "sam6d_results/detection_ism.json"])
             from fr3.results import summarize
             status["current_stage"] = "validate_pose"
+            print('START validate_pose', flush=True)
             save()
             summarize(out, K, mesh, depth, load_mask(mask_path, depth.shape) if mask_path else None)
             status["current_stage"] = "complete"
@@ -283,6 +290,12 @@ def main():
                       finished_utc=datetime.now(timezone.utc).isoformat())
         save()
         raise
+    finally:
+        from fr3.report import write_report
+        try:
+            write_report(out)
+        except Exception as report_error:
+            print('Could not write readable report: ' + str(report_error), file=sys.stderr)
 
 
 if __name__ == "__main__":

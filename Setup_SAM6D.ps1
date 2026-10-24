@@ -1,17 +1,25 @@
 param(
     [string]$Environment = "$env:USERPROFILE\anaconda3\envs\sam6d",
     [string]$SamRepository = "$PSScriptRoot\third_party\SAM-6D",
-    [string]$CudaToolkit = 'C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v11.8',
-    [string]$CudaArchitectures = '8.9'
+    [string]$CudaToolkit,
+    [string]$CudaArchitectures,
+    [string]$CondaExe
 )
 $ErrorActionPreference = 'Stop'
-if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) { throw 'Run this script in an x64 Visual Studio Developer PowerShell (MSVC 14.38 tested). See docs/SETUP.md.' }
-if (-not (Test-Path -LiteralPath (Join-Path $CudaToolkit 'bin\nvcc.exe'))) { throw 'CUDA Toolkit 11.8 is required to build PointNet2.' }
+. (Join-Path $PSScriptRoot 'scripts\windows_common.ps1')
+$taskConda = Find-Fr3Conda $CondaExe
+if (-not $taskConda) { throw 'Conda not found. Install Miniconda/Anaconda or provide -CondaExe.' }
+if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) { Enter-Fr3Compiler }
 $taskPython = Join-Path $Environment 'python.exe'
 if (-not (Test-Path -LiteralPath $taskPython)) {
-    $taskConda = Join-Path $env:USERPROFILE 'anaconda3\Scripts\conda.exe'
     & $taskConda create --prefix $Environment --override-channels -c conda-forge python=3.9.23 pip -y
     if ($LASTEXITCODE -ne 0) { throw 'SAM-6D environment creation failed.' }
+}
+if (-not $CudaToolkit) { $CudaToolkit = $Environment }
+if (-not (Test-Path -LiteralPath (Join-Path $CudaToolkit 'bin\nvcc.exe'))) {
+    if ($CudaToolkit -ne $Environment) { throw 'Selected CUDA toolkit does not contain bin/nvcc.exe.' }
+    & $taskConda install --prefix $Environment --override-channels -c nvidia/label/cuda-11.8.0 cuda-nvcc=11.8 cuda-cudart-dev=11.8 cuda-cccl=11.8 -y
+    if ($LASTEXITCODE -ne 0) { throw 'Could not install the isolated CUDA 11.8 compiler packages.' }
 }
 function Invoke-SamPython {
     & $taskPython @args
@@ -22,7 +30,12 @@ if (-not (Test-Path -LiteralPath $SamRepository)) {
 }
 Invoke-SamPython -m pip install torch==2.0.0 torchvision==0.15.1 xformers==0.0.18 --index-url https://download.pytorch.org/whl/cu118
 Invoke-SamPython -m pip install -r (Join-Path $PSScriptRoot 'environment\sam6d-windows.txt')
+if (-not $CudaArchitectures) {
+    $CudaArchitectures = (& $taskPython -c "import torch; print('.'.join(map(str, torch.cuda.get_device_capability())))" | Select-Object -Last 1).Trim()
+    if ($LASTEXITCODE -ne 0 -or $CudaArchitectures -notmatch '^\d+\.\d+$') { throw 'Could not detect GPU compute capability.' }
+}
 $env:CUDA_HOME = $CudaToolkit
+$env:PATH = (Join-Path $CudaToolkit 'bin') + ';' + $env:PATH
 $env:TORCH_CUDA_ARCH_LIST = $CudaArchitectures
 Push-Location (Join-Path $SamRepository 'SAM-6D\Pose_Estimation_Model\model\pointnet2')
 try { Invoke-SamPython -m pip install . --no-build-isolation } finally { Pop-Location }

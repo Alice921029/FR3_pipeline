@@ -1,82 +1,75 @@
 # FR3_pipeline
 
-將參考 RGB／RGBA、場景 RGB-D 與相機內參串成可自行執行的流程：
+用同一個操作視窗完成 **RGB-D 輸入 → Trellis 建模 → 尺度校正 → SAM6D 姿態估計 → 結果報告**。日常不需開啟原始碼、修改 Python 或切換 Conda 環境。
 
-```mermaid
-flowchart LR
-    A[同一物件的 RGB / RGBA] --> B[TRELLIS v1]
-    B --> C[三角網格]
-    D[已知尺寸 / 目標 RGB-D] --> E[等比例尺度校正]
-    C --> E
-    E --> F[中心化 mm CAD + 42 視角模板]
-    G[場景 RGB + 深度 + 內參] --> H[SAM-6D 分割及姿態]
-    F --> H
-    H --> I[目標篩選及 RGB-D 一致性檢查]
-    I --> J[pose.json + 疊圖 + 執行報告]
+目前提供 **Windows 桌面版**；已實測 Windows + NVIDIA RTX 4060 Ti 16 GB。其他作業系統與 GPU 的完整安裝尚未驗證。
+
+## 從哪裡開始？
+
+**Run_Pipeline.cmd 是本專案的 Windows 啟動檔**，放在下載並解壓縮後的專案根目錄，與這份 README.md 同層。不是在 GitHub 網頁上點選執行，也不需要開啟它修改內容。
+
+1. 取得私人儲存庫權限後，按 GitHub **Code → Download ZIP** 並完整解壓縮，或用 Git clone。
+2. 在 Windows 檔案總管開啟解壓後的專案資料夾。
+3. 找到 **Run_Pipeline.cmd**，用滑鼠左鍵連按兩下。副檔名隱藏時可能只顯示 Run_Pipeline，類型為「Windows 命令指令碼」。
+4. **第一次／路徑失效**：先出現「首次設定／環境設定」視窗，提供整合安裝或選取既有環境兩條路徑。通過 GPU 檢查後儲存。
+5. **之後每次**：同一個啟動檔直接開啟操作視窗，選資料並執行。重新設定可使用視窗內的「首次設定／環境設定」。
+
+**新使用者請依 [新手指南：從下載到第一筆辨識](docs/QUICKSTART.md) 操作。**
+
+## 在一個視窗完成工作
+
+| 步驟 | 使用者操作 | 程式自動完成 |
+|---|---|---|
+| 1. 輸入 | 按「匯入 RGB-D 資料夾」，或分別選 RGB、原始深度與相機參數 | 載入檔案；相機參數可在視窗填寫並儲存 |
+| 2. 建模照片 | 按「使用場景 RGB 建模」，或選另外拍攝的 RGB/RGBA | 同圖建模時沿用目標遮罩去背 |
+| 3. 物件與尺度 | 框選目標並選 RGB-D 估計，或填實際量測尺寸 | 產生遮罩、生成網格、校正尺度 |
+| 4. 執行 | 按「檢查輸入」，再按「執行完整流程」 | 模板生成、SAM6D 分割/姿態估計、觀測一致性檢查 |
+| 5. 結果 | 按「查看結果報告」 | 開啟 report.html，顯示疊圖、尺寸、位置及失敗原因 |
+
+按「儲存設定」可保存本次選擇，下次「載入設定」即可，不用手改 JSON。
+
+**先試範例：** 操作視窗的「載入範例」會讀取 [examples/mug](examples/mug) 的參考照片、不同視角 RGB-D、內參及目標框，不依賴任何人的桌面路徑。第一次仍需完成環境安裝。
+
+## 要準備什麼？
+
+完整流程需要 **RGB + 對齊的原始深度 + 對應相機內參**。建模照片可以直接使用 RGB-D 中的 RGB，也可以另外提供。
+
+```text
+my_object/
+  rgb.png
+  depth.png        原始 16-bit 單通道深度；也可用 depth.npy
+  camera.json      相機內參與深度比例，可在視窗建立
+  reference/       選用：另外拍的建模照片
+    view_01.png
 ```
 
-不需要每次透過 Codex。日常入口是 **雙擊 `Run_Pipeline.cmd`**，或用同一份 JSON 重複執行。
+只有 RGB 無法完成目前這套 SAM6D 姿態估計。深度預覽、偽彩色圖及截圖不能代替原始深度。內參需由相機 SDK 或標定取得，不能從一般照片自動猜出。詳見 [輸入規格](docs/INPUTS.md)。
 
-## 操作
+## 首次安裝與多人使用
 
-1. 選取同一物體的參考圖。建議先用一張清楚、完整的 RGBA；可選多張，原始 RGB 也支援去背。若畫面中有多個物體，提供對應 reference_masks。
-2. 選取要辨識的場景 RGB、原始深度與 camera.json。參考圖和場景圖可來自不同拍攝位置。
-3. 選尺度：填入已知尺寸（mm），或以 RGB-D 估計。RGB-D 模式必須在視窗框選目標，或給定目標遮罩；框選後以 SAM 產生遮罩。
-4. 按「檢查輸入」，再按「執行完整流程」。可以先儲存設定，下次直接載入。
-5. 用「開啟最近結果」檢查 `pose_overlay.png`、`pose.json`、`scale_report.json`。只有所有步驟與一致性檢查通過，`run_status.json` 才會是 completed=true。
+- **新電腦：整合安裝**。先準備 Git、Conda、NVIDIA 驅動、VS Build Tools 2022（MSVC 14.38 + Windows SDK），再按「檢查前置條件」及「安裝整套環境」。程式依序準備 SAM6D、獨立 CUDA 編譯套件、Trellis、權重與 Blender，檢查 GPU 後保存路徑。
+- **已有環境：選取位置**。用選檔按鈕指定兩個模型環境及 Blender，再按「GPU 檢查、儲存並完成」。
 
-第一次設定、同事安裝與共用方式見 [docs/SETUP.md](docs/SETUP.md)。資料規格與尺度細節見 [docs/INPUTS.md](docs/INPUTS.md)。實測範圍見 [docs/VALIDATION.md](docs/VALIDATION.md)。
+首次需要多 GB 下載與磁碟空間。系統驅動、Conda、Git 與 VS 元件仍需先完成安裝，可能需要管理員協助；整合安裝不會代替使用者接受系統軟體授權。全新電腦安裝仍需現場驗證，不能把本機通過視為所有硬體皆可用。
 
-## 命令列
+私人儲存庫由擁有者到 **GitHub Settings → Collaborators → Add people** 邀請協作者。每位使用者使用自己的環境與資料。維護人員參考 [SETUP.md](docs/SETUP.md)，一般使用者不需逐一執行模型程式。
 
-複製 `job.example.json`，填入自己的路徑；工作路徑相對於 JSON 所在目錄：
+## 產物與限制
 
-```powershell
-.\Launch.ps1 -Config .\my_object.local.json -Check
-.\Launch.ps1 -Config .\my_object.local.json
-```
-
-也可直接使用 SAM6D Python：
-
-```powershell
-& '你的sam6d/python.exe' run_pipeline.py --config my_object.local.json
-```
-
-`--prepare-only` 只做生成與尺度校正；`--output` 可指定全新結果目錄。既有結果不覆蓋。`existing_mesh` 可使用先前生成的原始 PLY／GLB／OBJ 略過 Trellis；輸入網格仍依目前 scale 設定重新校正，不要把已是 mm 的模型再次當成未校正模型解讀。
-
-這台電腦另可載入 `mug_demo.local.json`。示範資料複製到 data/mug_demo，來自既有模擬拍攝，原資料夾保留。它不會隨 Git 上傳。若要重新匯入：`python scripts/import_legacy.py`。
-
-## 輸出
-
-| 路徑 | 內容 |
+| 結果檔案 | 用途 |
 |---|---|
-| inputs/、input_manifest.json | 輸入快照、原始路徑與 SHA256 |
-| generation/ | Trellis 原始網格、實際模型輸入、生成來源紀錄 |
-| scale_report.json | 公尺/毫米關係、等比例係數、原點轉換、校正品質 |
-| cad/model_mm.ply、model_m.glb | 中心化網格：SAM6D 用 PLY(mm)；GLB 依格式慣例以 m 儲存供預覽/交換 |
-| templates/ | 42 組 RGB、單通道遮罩與帶正負號的局部 XYZ(mm) |
-| sam6d_results/ | SAM6D 原始分割、候選姿態、可視化 |
-| pose_validation.json | 每個候選與觀測深度、遮罩的一致性檢查 |
-| pose.json、pose_overlay.png | 通過檢查後的選定姿態與包圍盒投影 |
-| run_status.json、各階段.log | 完成狀態、時間、錯誤位置 |
+| report.html | 給操作人員看的摘要、疊圖與日誌連結 |
+| pose_overlay.png | 選定模型包圍盒投影到 RGB |
+| cad/model_mm.ply、cad/model_m.glb | 毫米 PLY 給 SAM6D；公尺 GLB 供檢視/交換 |
+| pose.json | 相機座標下的 R、t_mm、T_camera_object_m |
+| scale_report.json、pose_validation.json | 尺度與候選檢查細節 |
+| run_status.json、各階段.log | 完成狀態、時間與錯誤 |
 
-`pose.json` 的 `t_mm` 為相機座標毫米；`T_camera_object_m` 為平移採公尺的 4×4 矩陣。座標是 OpenCV X右/Y下/Z前，模型原點為包圍盒中心。SAM6D 評分不是準確率百分比。
+每次保存到新的 runs/ 子目錄，模型模板可快取重用。只有整套與一致性檢查通過，才會有 completed=true 的正式結果。
 
-## 能力與限制
+- Trellis 輸出三角網格，尚非 STEP/IGES 或參數化 CAD；本版模板採代表色，沒有 UV 貼圖。
+- RGB-D 尺度是部分可見表面的估計，會受遮擋及生成形狀影響；已測範例仍曾有約 20% 的最大尺寸偏差，精密用途應採量測尺寸並確認幾何。
+- 一致性不是對真值精度的保證，SAM6D 分數不是成功率。輸出尚未換算 FR3 基座座標，也未包含抓取控制。
+- 多圖生成不保證優於單張，建議先用完整清晰的單張照片。
 
-- Trellis 產生可供 SAM6D 使用的三角網格；不是 STEP／IGES 或參數化工程 CAD。
-- RGB 無法單獨提供物理尺度。已知尺寸模式以指定模型軸或 longest 的包圍盒尺寸等比例縮放，必須對應實物的同一尺寸；不會用非等比例拉伸掩蓋形狀錯誤。
-- depth_fit 聯合估計尺度與對齊，會拒絕深度/遮罩不一致的解。它是單視角部分表面的估計，遮擋、對稱性及生成形狀錯誤仍可導致偏差；一致性檢查不等同真值精度保證。
-- 本版採用已在本機可執行的 mesh-only Trellis。模板使用代表色，不含 UV 貼圖；對標籤、紋理、細小構造與高度對稱物體，辨識品質可能不足。
-- 多圖模式是多圖條件生成，不讀拍攝相機姿態，也不等同精確多視角重建。形狀不合時應改善生成結果，不能只改尺度。
-- 目前完成離線建模與相機座標下的姿態輸出；尚未包含 FR3 基座/手眼校正、碰撞檢查或手臂控制。
-
-## 原始碼管理
-
-整合程式在 `fr3/`，模型安裝與下載在 `scripts/`，版本規格與 SAM6D Windows 修正在 `environment/`。大型影像、結果、權重、Conda 環境不進 Git。官方專案以固定版本取得，無需把三個舊資料夾整包搬進共用儲存庫。
-
-```powershell
-python -m unittest discover -s tests -v
-```
-
-上游：[Microsoft TRELLIS](https://github.com/microsoft/TRELLIS)、[SAM-6D](https://github.com/JiehongLin/SAM-6D)。版本與第三方來源見 [THIRD_PARTY.md](THIRD_PARTY.md)。
+更多實測與限制：[VALIDATION.md](docs/VALIDATION.md)。來源版本：[THIRD_PARTY.md](THIRD_PARTY.md)。

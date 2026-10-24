@@ -10,3 +10,10 @@ jobs:
           python-version: '3.10'
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
+  windows-startup:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check setup window and non-destructive installation preflight
+        shell: powershell
+        run: .\scripts\test_windows_startup.ps1

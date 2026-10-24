@@ -1,0 +1,27 @@
+{
+  "name": "mug_example",
+  "reference_images": [
+    "reference.png"
+  ],
+  "reference_masks": [],
+  "existing_mesh": null,
+  "query": {
+    "rgb": "rgb.png",
+    "depth": "depth.png",
+    "camera": "camera.json",
+    "mask": null,
+    "target_box": [
+      208,
+      130,
+      436,
+      346
+    ]
+  },
+  "scale": {
+    "method": "depth_fit"
+  },
+  "trellis": {
+    "seed": 42,
+    "steps": 12
+  }
+}

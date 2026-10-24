@@ -18,15 +18,22 @@ class App:
     def __init__(self, window):
         self.window = window
         window.title("FR3_pipeline | RGB-D → TRELLIS → SAM-6D")
-        window.geometry("960x790")
+        window.geometry("1000x880")
         self.refs, self.masks, self.target_box = [], [], None
         self.events, self.running, self.latest = queue.Queue(), False, None
         self.fields = {key: tk.StringVar(value=value) for key, value in (
             ("name", "my_object"), ("rgb", ""), ("depth", ""), ("camera", ""), ("mask", ""),
-            ("existing_mesh", ""), ("size_mm", "120"), ("axis", "longest"), ("method", "known_dimension"))}
+            ("existing_mesh", ""), ("size_mm", ""), ("axis", "longest"), ("method", "depth_fit"))}
         main = ttk.Frame(window, padding=16)
         main.pack(fill="both", expand=True)
-        ttk.Label(main, text="選取同一物件的參考 RGB／RGBA，再指定要辨識的 RGB-D 畫面。", font=("Microsoft JhengHei", 12)).pack(anchor="w")
+        ttk.Label(main, text="FR3_pipeline｜準備 RGB-D → 選定物件 → 執行 → 查看結果", font=("Microsoft JhengHei", 13)).pack(anchor="w")
+        toolbar = ttk.Frame(main)
+        toolbar.pack(fill='x', pady=8)
+        ttk.Button(toolbar, text='匯入 RGB-D 資料夾', command=self.import_folder).pack(side='left')
+        ttk.Button(toolbar, text='載入範例', command=self.load_example).pack(side='left', padx=8)
+        ttk.Button(toolbar, text='首次設定／環境設定', command=self.configure).pack(side='left', padx=8)
+        ttk.Button(toolbar, text='新手指南', command=lambda: os.startfile(ROOT / 'docs/QUICKSTART.md')).pack(side='left')
+        ttk.Label(main, text='建模與辨識使用同一張 RGB 時，可直接使用下方按鈕；程式會沿用你框選的物件去背。').pack(anchor='w')
         ref = ttk.Frame(main)
         ref.pack(fill="x", pady=8)
         ttk.Button(ref, text="1. 選取參考影像（可多張）", command=self.choose_refs).pack(side="left")
@@ -35,6 +42,7 @@ class App:
         ttk.Button(ref, text="參考遮罩（選用）", command=self.choose_masks).pack(side="left")
         self.mask_label = ttk.Label(ref, text="0 張")
         self.mask_label.pack(side="left", padx=8)
+        ttk.Button(ref, text='使用場景 RGB 建模', command=self.use_query_rgb).pack(side='left', padx=8)
         form = ttk.Frame(main)
         form.pack(fill="x")
         form.columnconfigure(1, weight=1)
@@ -45,6 +53,8 @@ class App:
             ttk.Entry(form, textvariable=self.fields[key]).grid(row=row, column=1, sticky="ew", padx=8)
             if key != "name":
                 ttk.Button(form, text="選擇", command=lambda k=key: self.choose(k)).grid(row=row, column=2)
+            if key == 'camera':
+                ttk.Button(form, text='填寫相機參數', command=self.edit_camera).grid(row=row, column=3, padx=6)
         scale = ttk.LabelFrame(main, text="5. 尺度校正", padding=10)
         scale.pack(fill="x", pady=10)
         ttk.Radiobutton(scale, text="已知物體尺寸（mm）", variable=self.fields["method"], value="known_dimension").grid(row=0, column=0, sticky="w")
@@ -54,6 +64,7 @@ class App:
         ttk.Button(scale, text="在 RGB 上框選目標", command=self.select_box).grid(row=1, column=2)
         self.box_label = ttk.Label(scale, text="未框選；可提供目標遮罩")
         self.box_label.grid(row=2, column=0, columnspan=3, sticky="w")
+        ttk.Label(scale, text='已知尺寸的 longest 是模型包圍盒最大邊；請填實際量測值。').grid(row=3, column=0, columnspan=3, sticky='w', pady=4)
         ttk.Label(main, text="RGB 本身沒有實際尺度；深度須為光軸 Z、已對齊 RGB。Trellis 輸出為網格模型。\nRGB-D 尺度是估計值；遮擋、背景混入及生成形狀差異可能使校正失敗。", foreground="#555555").pack(anchor="w")
         buttons = ttk.Frame(main)
         buttons.pack(fill="x", pady=12)
@@ -63,11 +74,95 @@ class App:
         self.run_button = ttk.Button(buttons, text="6. 執行完整流程", command=self.start)
         self.run_button.pack(side="left", padx=12)
         ttk.Button(buttons, text="開啟最近結果", command=self.open_result).pack(side="left", padx=3)
+        ttk.Button(buttons, text='查看結果報告', command=self.open_report).pack(side='left', padx=3)
+        self.stage = ttk.Label(main, text='尚未執行：先匯入 RGB-D 資料夾，或逐項選取檔案。')
+        self.stage.pack(anchor='w', pady=4)
         self.log = tk.Text(main, height=18, wrap="word", font=("Consolas", 10))
         self.log.pack(fill="both", expand=True)
         self.log.insert("end", "每次建立新的結果目錄；完成後查看 pose_overlay.png、pose.json 與 scale_report.json。\n")
         window.after(100, self.poll)
         window.protocol("WM_DELETE_WINDOW", self.close)
+
+    def import_folder(self):
+        path = filedialog.askdirectory(title='選取包含 rgb.png、depth.png/npy、camera.json 的資料夾')
+        if path:
+            try:
+                from fr3.jobs import discover_folder
+                self.apply_job(discover_folder(path), Path(path))
+                self.stage.config(text='資料已載入；請檢查相機參數，並框選目標物件。')
+            except Exception as exc:
+                messagebox.showerror('資料夾格式', str(exc))
+
+    def use_query_rgb(self):
+        path = self.fields['rgb'].get()
+        if not path or not Path(path).is_file():
+            messagebox.showinfo('先選取場景 RGB', '請先選擇下方「場景 RGB」，或匯入 RGB-D 資料夾。')
+            return
+        self.refs, self.masks = [path], []
+        self.ref_label.config(text='使用場景 RGB（1 張）')
+        self.mask_label.config(text='沿用框選目標')
+
+    def load_example(self):
+        from fr3.io import read_json
+        path = ROOT / 'examples/mug/job.json'
+        self.apply_job(read_json(path), path.parent)
+        self.stage.config(text='馬克杯模擬範例已載入，可先檢查輸入，再執行完整流程。')
+
+    def configure(self):
+        if self.running:
+            messagebox.showinfo('執行中', '請等待工作完成後再變更環境。')
+            return
+        subprocess.Popen(['powershell.exe', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', str(ROOT / 'Configure.ps1')],
+                         cwd=ROOT, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+
+    def edit_camera(self):
+        try:
+            with Image.open(self.fields['rgb'].get()) as source:
+                width, height = source.size
+        except Exception:
+            messagebox.showinfo('先選取場景 RGB', '先選擇 RGB，才能檢查相機參數是否符合畫面尺寸。')
+            return
+        dialog = tk.Toplevel(self.window)
+        dialog.title('相機內參與深度單位（可重複使用）')
+        form = ttk.Frame(dialog, padding=16)
+        form.pack(fill='both', expand=True)
+        ttk.Label(form, text='請填相機校正或相機 SDK 提供的值，程式不會從照片猜測。\n使用對齊、去畸變後的內參；目前 RGB：%d × %d 像素。' % (width, height)).grid(row=0, column=0, columnspan=2, sticky='w', pady=8)
+        initial = {}
+        try:
+            from fr3.io import read_json
+            existing = read_json(self.fields['camera'].get())
+            k = existing['cam_K']
+            if isinstance(k[0], list):
+                k = [v for row in k for v in row]
+            initial = dict(fx=k[0], fy=k[4], cx=k[2], cy=k[5], depth_scale=existing['depth_scale'])
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        variables = {}
+        for row, (key, label) in enumerate([('fx','fx（像素）'), ('fy','fy（像素）'), ('cx','cx（像素）'), ('cy','cy（像素）'), ('depth_scale','每格原始深度代表幾毫米')], 1):
+            ttk.Label(form, text=label).grid(row=row, column=0, sticky='w', pady=4)
+            variables[key] = tk.StringVar(value=str(initial.get(key, '1' if key == 'depth_scale' else '')))
+            ttk.Entry(form, textvariable=variables[key], width=24).grid(row=row, column=1, padx=10)
+        ttk.Label(form, text='例：原始值單位 mm → 填 1；單位 m → 填 1000。\n不要把深度預覽圖或偽彩色圖當成原始深度。').grid(row=6, column=0, columnspan=2, sticky='w', pady=8)
+        aligned = tk.BooleanVar(value=False)
+        ttk.Checkbutton(form, variable=aligned, text='RGB 與深度已完成像素對齊，以上內參屬於對齊後畫面').grid(row=7, column=0, columnspan=2, sticky='w')
+
+        def save():
+            if not aligned.get():
+                messagebox.showinfo('確認資料來源', '請先確認 RGB／深度對齊與相機內參來源，再勾選上方選項。', parent=dialog)
+                return
+            try:
+                from fr3.jobs import camera_info
+                from fr3.io import write_json
+                info = camera_info(*(variables[key].get() for key in ('fx','fy','cx','cy','depth_scale')), width, height)
+                path = filedialog.asksaveasfilename(parent=dialog, initialdir=str(Path(self.fields['rgb'].get()).parent), initialfile='camera.json', defaultextension='.json')
+                if path:
+                    write_json(path, info)
+                    self.fields['camera'].set(path)
+                    dialog.destroy()
+            except Exception as exc:
+                messagebox.showerror('相機參數有誤', str(exc), parent=dialog)
+
+        ttk.Button(form, text='儲存並使用此相機設定', command=save).grid(row=8, column=0, columnspan=2, pady=12)
 
     def choose(self, key):
         path = filedialog.askopenfilename()
@@ -133,11 +228,8 @@ class App:
         ttk.Button(dialog, text="使用此框（以 SAM 產生遮罩）", command=accept).pack(pady=8)
 
     def job(self):
-        return {"name": self.fields["name"].get().strip(), "reference_images": sorted(self.refs),
-                "reference_masks": sorted(self.masks), "existing_mesh": self.fields["existing_mesh"].get() or None,
-                "query": {**{k: self.fields[k].get() or None for k in ("rgb", "depth", "camera", "mask")}, "target_box": self.target_box},
-                "scale": {"method": self.fields["method"].get(), "axis": self.fields["axis"].get(), "size_mm": float(self.fields["size_mm"].get())},
-                "trellis": {"seed": 42, "steps": max(12, len(self.refs))}}
+        from fr3.jobs import make_job
+        return make_job({key: value.get() for key, value in self.fields.items()}, self.refs, self.masks, self.target_box)
 
     def save_dialog(self):
         path = filedialog.asksaveasfilename(defaultextension=".json", initialfile="my_object.local.json")
@@ -152,36 +244,43 @@ class App:
         if not path:
             return
         try:
-            from fr3.io import read_json, file_path
-            job = read_json(path)
-            base = Path(path).parent
-            for k in ("name",):
-                self.fields[k].set(job[k])
-            for k in ("rgb", "depth", "camera", "mask"):
-                self.fields[k].set(str(file_path(job["query"][k], base)) if job["query"].get(k) else "")
-            self.fields["existing_mesh"].set(str(file_path(job["existing_mesh"], base)) if job.get("existing_mesh") else "")
-            for k in ("method", "axis", "size_mm"):
-                self.fields[k].set(job["scale"].get(k, {"axis": "longest", "size_mm": 120}.get(k)))
-            self.refs = [str(file_path(p, base)) for p in job.get("reference_images", [])]
-            self.masks = [str(file_path(p, base)) for p in job.get("reference_masks", [])]
-            self.ref_label.config(text="%d 張" % len(self.refs))
-            self.mask_label.config(text="%d 張" % len(self.masks))
-            self.target_box = job["query"].get("target_box")
-            self.box_label.config(text="目標框：" + str(self.target_box))
+            from fr3.io import read_json
+            self.apply_job(read_json(path), Path(path).parent)
         except Exception as exc:
             messagebox.showerror("讀取失敗", str(exc))
+
+    def apply_job(self, job, base):
+        from fr3.io import file_path
+        self.fields['name'].set(job['name'])
+        for key in ('rgb','depth','camera','mask'):
+            self.fields[key].set(str(file_path(job['query'][key], base)) if job['query'].get(key) else '')
+        self.fields['existing_mesh'].set(str(file_path(job['existing_mesh'], base)) if job.get('existing_mesh') else '')
+        for key, fallback in (('method','depth_fit'),('axis','longest'),('size_mm','')):
+            self.fields[key].set(job['scale'].get(key, fallback))
+        self.refs = [str(file_path(p, base)) for p in job.get('reference_images', [])]
+        self.masks = [str(file_path(p, base)) for p in job.get('reference_masks', [])]
+        self.ref_label.config(text='%d 張' % len(self.refs))
+        self.mask_label.config(text='%d 張' % len(self.masks))
+        self.target_box = job['query'].get('target_box')
+        self.box_label.config(text='目標框：' + str(self.target_box))
 
     def start(self, check=False):
         if self.running:
             return
         try:
             config = ROOT / "gui_job.local.json"
-            config.write_text(json.dumps(self.job(), ensure_ascii=False, indent=2), encoding="utf-8")
+            job = self.job()
+            if any(not job['query'].get(key) for key in ('rgb','depth','camera')):
+                raise ValueError('請先匯入資料夾，或選擇場景 RGB、原始深度及相機參數。')
+            if job['scale']['method'] == 'depth_fit' and not job['query'].get('mask') and not self.target_box:
+                raise ValueError('RGB-D 尺度估計需要目標範圍：請先按「在 RGB 上框選目標」，或選擇目標遮罩。')
+            config.write_text(json.dumps(job, ensure_ascii=False, indent=2), encoding="utf-8")
         except Exception as exc:
             messagebox.showerror("設定錯誤", str(exc))
             return
         self.running = True
         self.run_button.config(state="disabled")
+        self.stage.config(text='檢查輸入中（不執行模型）…' if check else '流程啟動中…')
 
         def work():
             try:
@@ -194,7 +293,7 @@ class App:
                     self.events.put(("log", line))
                     if line.startswith("OUTPUT "):
                         self.events.put(("output", line[7:].strip()))
-                self.events.put(("done", proc.wait()))
+                self.events.put(("checked" if check else "done", proc.wait()))
             except Exception as exc:
                 self.events.put(("log", str(exc) + "\n"))
                 self.events.put(("done", 1))
@@ -207,14 +306,32 @@ class App:
             if kind == "log":
                 self.log.insert("end", value)
                 self.log.see("end")
+                if value.startswith('START '):
+                    labels = {'target_mask':'產生目標遮罩', 'trellis':'Trellis 生成模型', 'scale':'校正模型尺度', 'templates':'建立模板', 'segment':'SAM6D 分割', 'pose':'SAM6D 估計姿態', 'validate_pose':'檢查姿態與深度'}
+                    stage = value[6:].strip()
+                    self.stage.config(text='執行中：' + labels.get(stage, stage))
             elif kind == "output":
                 self.latest = value
             else:
                 self.running = False
                 self.run_button.config(state="normal")
-                self.log.insert("end", "\n完成。\n" if value == 0 else "\n執行失敗；請查看上方錯誤與該次結果目錄日誌。\n")
+                message = ('輸入檢查通過；尚未執行模型。' if kind == 'checked' else '流程完成；可按「查看結果報告」。') if value == 0 else '流程未完成；請查看錯誤或結果報告。'
+                self.stage.config(text=message)
+                self.log.insert("end", '\n' + message + '\n')
                 self.log.see("end")
         self.window.after(100, self.poll)
+
+    def open_report(self):
+        try:
+            from fr3.io import read_json
+            folder = Path(self.latest or read_json(ROOT / 'runs/latest_success.json')['output'])
+            report = folder / 'report.html'
+            if not report.is_file():
+                from fr3.report import write_report
+                write_report(folder)
+            os.startfile(report)
+        except (OSError, KeyError, ValueError):
+            messagebox.showinfo('尚無結果報告', '先執行一次流程；報告也會保存在該次結果資料夾。')
 
     def open_result(self):
         if self.latest:
