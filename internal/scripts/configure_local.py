@@ -2,7 +2,8 @@
 import json
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
+INTERNAL = Path(__file__).resolve().parents[1]
 
 
 def main():
@@ -15,7 +16,7 @@ def main():
     candidates = [desktop / "SAM6D/SAM6D_Isaac_Test", desktop / "SAM6D_Isaac_Test"]
     sam_base = next((p for p in candidates if (p / "SAM-6D/SAM-6D").is_dir()), None)
     if sam_base is None:
-        raise SystemExit("SAM-6D not found. Copy settings.example.json to settings.local.json and set installation paths.")
+        raise SystemExit("SAM-6D not found. Copy internal/config/settings.example.json to settings.local.json and set installation paths.")
     settings = {"sam6d_python": str(user / "anaconda3/envs/sam6d/python.exe"),
                 "sam6d_root": str(sam_base / "SAM-6D/SAM-6D"),
                 "trellis_python": str(user / "Documents/TRELLIS_Windows/env/python.exe"),

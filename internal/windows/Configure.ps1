@@ -1,6 +1,8 @@
-﻿param([switch]$SelfTest, [string]$SettingsPath = "$PSScriptRoot\settings.local.json")
+﻿param([switch]$SelfTest, [string]$SettingsPath = "$PSScriptRoot\..\..\settings.local.json")
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'scripts\windows_common.ps1')
+$taskInternalRoot = Split-Path -Parent $PSScriptRoot
+$taskProjectRoot = Split-Path -Parent $taskInternalRoot
+. (Join-Path $PSScriptRoot 'windows_common.ps1')
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
@@ -62,13 +64,13 @@ function Set-Fr3FormSettings($Value) {
 }
 
 function Start-Fr3Background([string]$Executable, [string[]]$Arguments, [string]$Completion) {
-    $taskLogDir = Join-Path $PSScriptRoot 'runs\setup'
+    $taskLogDir = Join-Path $taskProjectRoot 'runs\setup'
     New-Item -ItemType Directory -Path $taskLogDir -Force | Out-Null
     $taskStamp = Get-Date -Format 'yyyyMMdd_HHmmss_ffff'
     $script:taskOutLog = Join-Path $taskLogDir "$taskStamp.stdout.log"
     $script:taskErrLog = Join-Path $taskLogDir "$taskStamp.stderr.log"
     $taskQuoted = $Arguments | ForEach-Object { '"' + $_.Replace('"', '\"') + '"' }
-    $script:taskRunning = Start-Process -FilePath $Executable -ArgumentList $taskQuoted -WorkingDirectory $PSScriptRoot -WindowStyle Hidden -RedirectStandardOutput $taskOutLog -RedirectStandardError $taskErrLog -PassThru
+    $script:taskRunning = Start-Process -FilePath $Executable -ArgumentList $taskQuoted -WorkingDirectory $taskProjectRoot -WindowStyle Hidden -RedirectStandardOutput $taskOutLog -RedirectStandardError $taskErrLog -PassThru
     $script:taskCompletion = $Completion
     foreach ($taskButton in $taskButtons) { $taskButton.Enabled = $false }
     $taskStatus.Text = '執行中；日誌會持續更新。請勿同時啟動其他安裝。'
@@ -159,11 +161,11 @@ $null = Add-Fr3Button $taskExistingTab '偵測常見安裝位置' 16 372 190 {
 }
 $null = Add-Fr3Button $taskExistingTab 'GPU 檢查、儲存並完成' 226 372 240 {
     $taskCandidateSettings = Read-Fr3FormSettings
-    $taskProblems = @(Get-Fr3SettingsErrors $taskCandidateSettings $PSScriptRoot)
+    $taskProblems = @(Get-Fr3SettingsErrors $taskCandidateSettings $taskProjectRoot)
     if ($taskProblems.Count) { $taskLog.Text = $taskProblems -join "`r`n"; return }
-    $taskCandidate = Join-Path $PSScriptRoot 'runs\setup\candidate.local.json'
+    $taskCandidate = Join-Path $taskProjectRoot 'runs\setup\candidate.local.json'
     Save-Fr3Settings $taskCandidateSettings $taskCandidate
-    Start-Fr3Background $taskCandidateSettings.sam6d_python @('-u', (Join-Path $PSScriptRoot 'scripts\doctor.py'), '--settings', $taskCandidate) 'save'
+    Start-Fr3Background $taskCandidateSettings.sam6d_python @('-u', (Join-Path $taskInternalRoot 'scripts\doctor.py'), '--settings', $taskCandidate) 'save'
 }
 $taskStatus = Add-Fr3Label $taskForm '新電腦先安裝前置軟體；已有環境可直接切換至「已有環境」頁籤。' 16 458 865 30
 $taskLog = New-Object Windows.Forms.TextBox
@@ -176,11 +178,11 @@ $taskLog.Size = New-Object Drawing.Size(865, 207)
 $taskLog.Font = New-Object Drawing.Font('Consolas', 9)
 $taskLog.Anchor = 'Top,Bottom,Left,Right'
 $taskForm.Controls.Add($taskLog)
-$null = Add-Fr3Button $taskForm '開啟新手指南' 16 710 170 { Start-Process (Join-Path $PSScriptRoot 'docs\QUICKSTART.md') }
+$null = Add-Fr3Button $taskForm '開啟新手指南' 16 710 170 { Start-Process (Join-Path $taskProjectRoot 'docs\QUICKSTART.md') }
 $null = Add-Fr3Button $taskForm '完成設定' 670 710 210 {
     if (-not (Test-Path -LiteralPath $SettingsPath)) { $taskStatus.Text = '請先完成安裝，或在已有環境頁進行 GPU 檢查並儲存。'; return }
     $taskSaved = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $taskProblems = @(Get-Fr3SettingsErrors $taskSaved $PSScriptRoot)
+    $taskProblems = @(Get-Fr3SettingsErrors $taskSaved $taskProjectRoot)
     if ($taskProblems.Count) { $taskLog.Text = $taskProblems -join "`r`n"; $taskStatus.Text = '設定中的位置仍不完整，請修正後儲存。'; return }
     $taskForm.DialogResult = 'OK'
     $taskForm.Close()
@@ -204,7 +206,7 @@ $taskTimer.Add_Tick({
         foreach ($taskButton in $taskButtons) { $taskButton.Enabled = $true }
         if ($taskExitCode -ne 0) { $taskStatus.Text = '未完成；請依日誌修正環境後重試。先前的設定保留。'; return }
         if ($taskCompletion -eq 'save') {
-            Save-Fr3Settings (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'runs\setup\candidate.local.json') -Raw -Encoding UTF8 | ConvertFrom-Json) $SettingsPath
+            Save-Fr3Settings (Get-Content -LiteralPath (Join-Path $taskProjectRoot 'runs\setup\candidate.local.json') -Raw -Encoding UTF8 | ConvertFrom-Json) $SettingsPath
         }
         if ($taskCompletion -in @('install', 'save')) {
             Set-Fr3FormSettings (Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json)

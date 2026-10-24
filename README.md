@@ -4,6 +4,24 @@
 
 目前提供 **Windows 桌面版**；已實測 Windows + NVIDIA RTX 4060 Ti 16 GB。其他作業系統與 GPU 的完整安裝尚未驗證。
 
+## 首頁只需要看這些
+
+```text
+FR3_pipeline/
+  README.md            先讀專案說明
+  Run_Pipeline.cmd     日常使用：雙擊開啟操作視窗
+  Setup_Pipeline.cmd   首次／重新設定：雙擊開啟環境設定
+  docs/                新手指南、輸入規格與維護說明
+  examples/            可直接載入的範例
+  internal/            內部程式與安裝工具，日常不用逐一開啟
+```
+
+`.github/`、`.gitignore`、`.gitattributes` 是 GitHub 自動測試與版本管理需要保留的設定。完整檔案用途見 [專案結構](docs/PROJECT_STRUCTURE.md)。
+
+**兩個 Run 檔案的差別：** `Run_Pipeline.cmd` 是給使用者雙擊的啟動入口；`internal/run_pipeline.py` 是操作視窗背後串接模型流程的 Python 主程式。一般使用者用前者即可。
+
+`Setup_Pipeline.cmd` 是整合設定入口；SAM6D 與 Trellis 各自的安裝 `.ps1` 已集中到 internal/windows，會由整合安裝呼叫。
+
 ## 從哪裡開始？
 
 **Run_Pipeline.cmd 是本專案的 Windows 啟動檔**，放在下載並解壓縮後的專案根目錄，與這份 README.md 同層。不是在 GitHub 網頁上點選執行，也不需要開啟它修改內容。
@@ -72,4 +90,4 @@ my_object/
 - 一致性不是對真值精度的保證，SAM6D 分數不是成功率。輸出尚未換算 FR3 基座座標，也未包含抓取控制。
 - 多圖生成不保證優於單張，建議先用完整清晰的單張照片。
 
-更多實測與限制：[VALIDATION.md](docs/VALIDATION.md)。來源版本：[THIRD_PARTY.md](THIRD_PARTY.md)。
+更多實測與限制：[VALIDATION.md](docs/VALIDATION.md)。來源版本：[THIRD_PARTY.md](docs/THIRD_PARTY.md)。

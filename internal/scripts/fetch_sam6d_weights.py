@@ -6,14 +6,15 @@ import urllib.request
 
 from setup_common import sha256
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
+INTERNAL = Path(__file__).resolve().parents[1]
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--root", type=Path, required=True, help="Directory containing Instance_Segmentation_Model and Pose_Estimation_Model")
     a = p.parse_args()
-    lock = json.loads((ROOT / 'environment/sam6d-weights.json').read_text(encoding='utf-8'))
+    lock = json.loads((INTERNAL / 'environment/sam6d-weights.json').read_text(encoding='utf-8'))
     for item in lock['files']:
         target = a.root / item['path']
         if target.is_file() and sha256(target) == item['sha256']:

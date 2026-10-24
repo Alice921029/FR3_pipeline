@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
-$taskRoot = Split-Path -Parent $PSScriptRoot
-. (Join-Path $PSScriptRoot 'windows_common.ps1')
+$taskInternalRoot = Split-Path -Parent $PSScriptRoot
+$taskRoot = Split-Path -Parent $taskInternalRoot
+. (Join-Path $taskInternalRoot 'windows\windows_common.ps1')
 $taskTemp = Join-Path ([IO.Path]::GetTempPath()) ('fr3-startup-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $taskTemp | Out-Null
 $taskSettings = Get-Fr3DefaultSettings $taskTemp
@@ -13,11 +14,11 @@ $taskSettingsPath = Join-Path $taskTemp 'settings.local.json'
 Save-Fr3Settings $taskSettings $taskSettingsPath
 $taskOriginalHash = (Get-FileHash -LiteralPath $taskSettingsPath).Hash
 $taskPlanPath = Join-Path $taskTemp 'uncreated-runtime'
-$taskPlan = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $taskRoot 'Install_Pipeline.ps1') -RuntimeRoot $taskPlanPath -SettingsPath $taskSettingsPath -CheckOnly
+$taskPlan = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $taskInternalRoot 'windows\Install_Pipeline.ps1') -RuntimeRoot $taskPlanPath -SettingsPath $taskSettingsPath -CheckOnly
 if ($LASTEXITCODE -ne 0) { throw 'Install dry run failed.' }
 $taskPlanObject = $taskPlan | ConvertFrom-Json
 if ($taskPlanObject.install_started -or (Test-Path -LiteralPath $taskPlanPath)) { throw 'Dry run modified the runtime.' }
-$taskUi = & powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $taskRoot 'Configure.ps1') -SelfTest -SettingsPath $taskSettingsPath
+$taskUi = & powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $taskInternalRoot 'windows\Configure.ps1') -SelfTest -SettingsPath $taskSettingsPath
 if ($LASTEXITCODE -ne 0 -or ($taskUi | ConvertFrom-Json).fields -ne 5) { throw 'Setup UI construction failed.' }
 if ((Get-FileHash -LiteralPath $taskSettingsPath).Hash -ne $taskOriginalHash) { throw 'Setup self-test overwrote settings.' }
 $taskSettings.blender = Join-Path $taskTemp 'missing-blender.exe'
