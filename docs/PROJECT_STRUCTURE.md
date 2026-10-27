@@ -1,12 +1,14 @@
 # 首頁入口與內部程式
 
-## 一般使用者看這六項
+## 一般使用者的主要入口
 
 | 首頁內容 | 用途 |
 |---|---|
 | README.md | 專案說明及操作入口 |
 | Run_Pipeline.cmd | 雙擊進入操作視窗；尚未設定時先引導首次設定 |
 | Setup_Pipeline.cmd | 雙擊開啟整合環境設定，可重新選擇或安裝環境 |
+| Run_Pipeline.sh | Linux：開啟同一個操作視窗，或以 --config／--input-dir 執行 |
+| Setup_Pipeline.sh | Linux：前置檢查與整合安裝，見 [LINUX.md](LINUX.md) |
 | docs/ | 新手指南、輸入規格、安裝維護與驗證紀錄 |
 | examples/ | 可直接載入的模擬 RGB-D 範例 |
 | internal/ | 所有內部程式與維護工具，日常不用逐一執行 |
@@ -14,6 +16,8 @@
 GitHub 預設分支為 main。若看不到兩個 .cmd 入口，先確認分支並重新整理；下載 ZIP 的使用者需重新下載最新版，舊 ZIP 不會自動更新。可直接核對 [Run_Pipeline.cmd](https://github.com/Alice921029/FR3_pipeline/blob/main/Run_Pipeline.cmd) 及 [Setup_Pipeline.cmd](https://github.com/Alice921029/FR3_pipeline/blob/main/Setup_Pipeline.cmd)。
 
 ## Run_Pipeline.cmd 與 run_pipeline.py
+
+Linux 的 Run_Pipeline.sh 經 internal/linux/entry.py 呼叫同一個 app.py／run_pipeline.py；internal/linux/install.py 管理 Linux 安裝。internal/fr3/runtime.py 共用環境隔離與開啟檔案功能。Windows 安裝工具仍在 internal/windows。兩個系統沒有各自複製一套推論流程。
 
 Run_Pipeline.cmd 是 Windows 命令指令碼，負責找對啟動器、讀取本機環境並開啟操作視窗。它適合一般使用者雙擊，也會把進階命令列參數轉交給啟動器。
 

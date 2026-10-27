@@ -53,3 +53,26 @@ RGB-D 尺度擬合：近似遮罩 IoU 0.791、表面距離 median 1.85 mm、深�
 內部 Python、安裝工具、環境規格與測試集中到 internal/，首頁保留兩個 .cmd 入口。21 項測試通過，包含入口檔確實指向存在的內部腳本；Windows 設定視窗、安裝前置檢查、主視窗範例載入、文件連結及 Run_Pipeline.cmd 輸入檢查也通過。
 
 由根目錄 Run_Pipeline.cmd 實際執行既有模型辨識，工作 `20261024_223438_650444_mug_reuse` 完成，沿用模板快取，產生正式姿態與 report.html，全程約 38 秒。此次重用先前生成的模型，沒有重新執行 Trellis 生成或首次安裝。
+
+## Windows／Linux 整合入口（2026-10-27）
+
+Ubuntu 22.04 / Python 3.10 的 [GitHub Actions 驗證](https://github.com/Alice921029/FR3_pipeline/actions/runs/40482465220) 通過：30 項 CPU／契約測試、兩個 .sh 的 Bash 語法、Xvfb 下實際建構操作視窗與 Linux 設定視窗、載入附帶範例。CI 也已擴充 Python 3.9 與 3.10，以覆蓋兩個模型環境的 Python 版本。
+
+Linux 測試包含透過根目錄 .sh 啟動真實輸入檢查、相對路徑工作與資料夾／物件框兩條路徑、含空白的專案路徑、參數及失敗退出碼傳遞、無桌面提示、環境函式庫隔離、唯讀前置檢查、檢查失敗保留原設定，以及 Blender 解壓路徑／連結檢查。輸入檢查測試使用空的模型佔位檔，只驗證輸入與路徑，不執行或假造模型推論；前置條件測試模擬驅動等系統資訊，不代表 CI 安裝了 GPU 環境。
+
+Windows 本機：22 項適用測試通過，8 項 Linux 專用測試略過；主視窗、Linux 設定視窗的建構檢查、既有 Windows 設定／安裝前置檢查與根目錄輸入檢查通過。SAM6D PointNet2、Trellis xformers 與 spconv 的真實 CUDA 核心檢查通過。
+
+共用環境處理調整後，另由 Run_Pipeline.cmd 從 examples/mug/job.json 完整重跑，工作 `20261027_173644_887168_mug_example` 產生 completed=true，未使用模板快取：
+
+| 階段 | 秒數 |
+|---|---:|
+| SAM 目標遮罩 | 6.633 |
+| Trellis 生成網格 | 36.584 |
+| Blender 42 張模板 | 18.962 |
+| SAM6D 分割 | 18.291 |
+| SAM6D 姿態 | 6.516 |
+| 含其他處理的總時間 | 98.340 |
+
+尺度估計接受，但最大模型邊長仍約 140.84 mm，保留先前約 20% 尺寸偏差的限制。觀測一致性通過不能替代真值精度驗證。摘要另存 [cross_platform_validation.json](cross_platform_validation.json)。
+
+**尚未驗證：Linux NVIDIA 實機上的首次整合安裝與完整 GPU 推論、乾淨新 Windows 電腦的全新安裝。** 本機 Windows 通過與 Ubuntu CPU／視窗 CI 均不能代替這兩項。Linux 部署時需依 [LINUX.md 的驗收步驟](LINUX.md#6-跨系統協作與驗收) 實跑安裝、doctor 與完整範例，再記錄機器規格及結果。

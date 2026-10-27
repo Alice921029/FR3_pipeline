@@ -118,7 +118,8 @@ def main():
     def run(stage, command, extra=None):
         status["current_stage"] = stage
         save()
-        env = os.environ.copy()
+        from fr3.runtime import model_environment
+        env = model_environment(command[0]) if stage in ('target_mask', 'trellis', 'segment', 'pose') else os.environ.copy()
         env.update(PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8", OMP_NUM_THREADS="4", OPENBLAS_NUM_THREADS="4")
         env["PYTHONPATH"] = str(CODE) + os.pathsep + env.get("PYTHONPATH", "")
         if extra:
@@ -201,10 +202,8 @@ def main():
         if job.get("existing_mesh"):
             mesh_path = Path(job["existing_mesh"])
         else:
-            trellis_root = Path(settings["trellis_root"])
-            native_env = {"PATH": str(trellis_root / "env/Library/bin") + os.pathsep + str(trellis_root / "env/Scripts") + os.pathsep + os.environ.get("PATH", "")}
             run("trellis", [settings["trellis_python"], CODE / "fr3/trellis_worker.py", "--job", out / "job.resolved.json",
-                "--settings", out / "settings.resolved.json", "--output", out / "generation"], native_env)
+                "--settings", out / "settings.resolved.json", "--output", out / "generation"])
             mesh_path = out / "generation/raw_mesh.ply"
         status["current_stage"] = "scale"
         print('START scale', flush=True)

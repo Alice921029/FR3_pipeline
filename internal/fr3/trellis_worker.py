@@ -96,7 +96,7 @@ def main():
             weight = cache / "rembg/u2net.onnx"
             light_weight = cache / "rembg/u2netp.onnx"
             if not weight.is_file() and not light_weight.is_file():
-                raise FileNotFoundError("RGB background removal cache missing. Run setup_trellis.ps1 or supply RGBA/reference_masks.")
+                raise FileNotFoundError("RGB background removal cache missing. Run Setup_Pipeline for your OS or supply RGBA/reference_masks.")
             image = rembg.remove(image.convert("RGB"), session=rembg.new_session("u2net" if weight.is_file() else "u2netp", providers=["CPUExecutionProvider"]))
         rgba = np.asarray(image)
         foreground = rgba[:, :, 3] > 204

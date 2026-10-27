@@ -10,6 +10,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from PIL import Image, ImageTk
+from fr3.runtime import open_path
 
 ROOT = Path(__file__).resolve().parents[1]
 CODE = Path(__file__).resolve().parent
@@ -33,7 +34,7 @@ class App:
         ttk.Button(toolbar, text='匯入 RGB-D 資料夾', command=self.import_folder).pack(side='left')
         ttk.Button(toolbar, text='載入範例', command=self.load_example).pack(side='left', padx=8)
         ttk.Button(toolbar, text='首次設定／環境設定', command=self.configure).pack(side='left', padx=8)
-        ttk.Button(toolbar, text='新手指南', command=lambda: os.startfile(ROOT / 'docs/QUICKSTART.md')).pack(side='left')
+        ttk.Button(toolbar, text='新手指南', command=lambda: open_path(ROOT / 'docs/QUICKSTART.md')).pack(side='left')
         ttk.Label(main, text='建模與辨識使用同一張 RGB 時，可直接使用下方按鈕；程式會沿用你框選的物件去背。').pack(anchor='w')
         ref = ttk.Frame(main)
         ref.pack(fill="x", pady=8)
@@ -113,8 +114,11 @@ class App:
         if self.running:
             messagebox.showinfo('執行中', '請等待工作完成後再變更環境。')
             return
-        subprocess.Popen(['powershell.exe', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', str(CODE / 'windows/Configure.ps1')],
-                         cwd=ROOT, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        if os.name == 'nt':
+            command = ['powershell.exe', '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', str(CODE / 'windows/Configure.ps1')]
+        else:
+            command = [sys.executable, str(CODE / 'linux/entry.py'), 'configure', '--gui']
+        subprocess.Popen(command, cwd=ROOT, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
     def edit_camera(self):
         try:
@@ -330,17 +334,17 @@ class App:
             if not report.is_file():
                 from fr3.report import write_report
                 write_report(folder)
-            os.startfile(report)
+            open_path(report)
         except (OSError, KeyError, ValueError):
             messagebox.showinfo('尚無結果報告', '先執行一次流程；報告也會保存在該次結果資料夾。')
 
     def open_result(self):
         if self.latest:
-            os.startfile(self.latest)
+            open_path(self.latest)
         else:
             try:
                 from fr3.io import read_json
-                os.startfile(read_json(ROOT / "runs/latest_success.json")["output"])
+                open_path(read_json(ROOT / "runs/latest_success.json")["output"])
             except (OSError, KeyError):
                 messagebox.showinfo("尚無結果", "先執行完整流程。")
 

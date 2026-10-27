@@ -11,7 +11,9 @@
 | DINOv2（Trellis encoder） | https://github.com/facebookresearch/dinov2 | 7764ea0f912e53c92e82eb78a2a1631e92725fc8 |
 | Segment Anything 安裝套件 | https://github.com/facebookresearch/segment-anything | dca509fe793f601edb92606367a655c15ac00fdf |
 
-SAM6D Windows 修正以 patch 保存，包括 MSVC 診斷巨集/標頭路徑、空候選錯誤、可重現分割顏色與模板影像通道修正。渲染整合層使用獨立 Blender 與真實 mm XYZ，取代依賴 BlenderProc 的舊式 nocs 輸出交接。
+SAM6D 修正以 internal/environment/sam6d-windows.patch 保存；保留歷史檔名，Windows 與 Linux 共用。包括以 _MSC_VER 條件選用的診斷巨集、絕對標頭路徑、空候選錯誤、可重現分割顏色與模板影像通道修正。渲染整合層使用獨立 Blender 與真實 mm XYZ，取代依賴 BlenderProc 的舊式 nocs 輸出交接。
+
+Linux 與 Windows 共用同一組 TRELLIS/FlexiCubes 固定源碼，Kaolin 各自使用 [NVIDIA 官方 Torch 2.5.1 cu124 索引](https://nvidia-kaolin.s3.us-east-2.amazonaws.com/torch-2.5.1_cu124.html) 的對應作業系統 wheel。Linux 額外固定 warp-lang 1.5.1，避免新版傳遞依賴拉高 CUDA 驅動需求；其驅動需求見 [NVIDIA Warp 1.5.1 安裝說明](https://github.com/NVIDIA/warp/blob/v1.5.1/README.md#installing)。Blender Linux 3.3.1 的 SHA256 固定在 internal/linux/install.py，來源為 Blender 官方下載站的同版 checksum。
 
 請遵循各上游程式、checkpoint、資產及資料集的授權條款。本庫不重新上傳 NVIDIA YCB 資產、模型權重、Conda/Blender 二進位或先前場景資料。私有儲存庫不是第三方資料再散布的授權。
 
