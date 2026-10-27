@@ -1,6 +1,6 @@
 # 新手指南：從下載到完成第一筆辨識
 
-日常使用同一個 Windows 操作視窗，不需開程式碼編輯器、執行 conda activate，或分別呼叫 Trellis 與 SAM6D。
+Windows 與 Linux 日常共用同一個操作視窗，不需開程式碼編輯器、執行 conda activate，或分別呼叫 Trellis 與 SAM6D。以下下載與首次安裝以 Windows 為例；Linux 請先完成 [LINUX.md](LINUX.md) 的整合安裝，用 `bash Run_Pipeline.sh` 開啟視窗後，依本頁的資料準備與操作步驟使用。
 
 ## 1. 下載到自己的電腦
 

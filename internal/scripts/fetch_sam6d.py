@@ -1,4 +1,4 @@
-"""Fetch fixed SAM-6D source and apply our recorded Windows/custom-input corrections."""
+"""Fetch fixed SAM-6D source and apply our shared Windows/Linux input corrections."""
 import argparse
 from pathlib import Path
 import subprocess

@@ -2,7 +2,7 @@ name: CPU contracts and scale tests
 on: [push, pull_request]
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -10,6 +10,10 @@ jobs:
           python-version: '3.10'
       - run: pip install -r internal/requirements.txt
       - run: python -m unittest discover -s internal/tests -t internal -v
+      - name: Check Linux shell syntax
+        run: bash -n Run_Pipeline.sh Setup_Pipeline.sh
+      - name: Construct Linux desktop and configuration UI
+        run: xvfb-run -a python internal/tests/smoke_desktop.py
   windows-startup:
     runs-on: windows-latest
     steps:

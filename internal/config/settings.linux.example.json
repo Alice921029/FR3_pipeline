@@ -1,0 +1,8 @@
+{
+  "sam6d_python": "third_party/linux/sam6d-env/bin/python",
+  "sam6d_root": "third_party/linux/SAM-6D/SAM-6D",
+  "trellis_python": "third_party/linux/trellis/env/bin/python",
+  "trellis_root": "third_party/linux/trellis",
+  "blender": "third_party/linux/blender-3.3.1-linux-x64/blender",
+  "pem_batch_size": 2
+}

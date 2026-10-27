@@ -1,6 +1,6 @@
 # 安裝、維護與開發者參考
 
-一般使用者請看 [新手指南](QUICKSTART.md)，雙擊 Run_Pipeline.cmd。以下是維護、無介面部署及除錯方式，不是日常必要步驟。
+Windows 一般使用者請看 [新手指南](QUICKSTART.md)，雙擊 Run_Pipeline.cmd；Linux 安裝、桌面與無介面操作請看 [LINUX.md](LINUX.md)。以下主要是 Windows 維護與除錯方式，不是日常必要步驟。
 
 ## 支援版本與整合安裝
 
