@@ -189,10 +189,10 @@ def main(argv=None):
     else:
         if args.check or args.prepare_only or args.output:
             parser.error('--check, --prepare-only and --output require --config')
-        if args.settings.resolve() != ROOT / 'settings.local.json':
-            parser.error('Desktop UI uses settings.local.json; --settings is supported for CLI jobs.')
         if not os.environ.get('DISPLAY') and not os.environ.get('WAYLAND_DISPLAY'):
             raise ValueError('No desktop display. Use bash Run_Pipeline.sh --config examples/mug/job.json, or run from a Linux desktop.')
+        if args.settings.resolve() != ROOT / 'settings.local.json':
+            parser.error('Desktop UI uses settings.local.json; --settings is supported for CLI jobs.')
         command = [str(INTERNAL / 'app.py')]
     return subprocess.call([settings['sam6d_python'], '-u'] + command, cwd=ROOT, env=env)
 
