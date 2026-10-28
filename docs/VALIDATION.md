@@ -23,15 +23,3 @@ RGB-D 尺度擬合：近似遮罩 IoU 0.791、表面距離 median 1.85 mm、深�
 
 完整數值見 [validation.json](validation.json)。完整影像、原始模型與日誌保存在本機 runs/，不隨 Git 上傳。
 
-
-| 階段 | 秒數 |
-|---|---:|
-| SAM 目標遮罩 | 6.633 |
-| Trellis 生成網格 | 36.584 |
-| Blender 42 張模板 | 18.962 |
-| SAM6D 分割 | 18.291 |
-| SAM6D 姿態 | 6.516 |
-| 含其他處理的總時間 | 98.340 |
-
-尺度估計接受，但最大模型邊長仍約 140.84 mm，保留先前約 20% 尺寸偏差的限制。觀測一致性通過不能替代真值精度驗證。摘要另存 [cross_platform_validation.json](cross_platform_validation.json)。
-
