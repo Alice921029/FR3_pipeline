@@ -20,6 +20,7 @@ $taskPlanObject = $taskPlan | ConvertFrom-Json
 if ($taskPlanObject.install_started -or (Test-Path -LiteralPath $taskPlanPath)) { throw 'Dry run modified the runtime.' }
 $taskUi = & powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $taskInternalRoot 'windows\Configure.ps1') -SelfTest -SettingsPath $taskSettingsPath
 if ($LASTEXITCODE -ne 0 -or ($taskUi | ConvertFrom-Json).fields -ne 5) { throw 'Setup UI construction failed.' }
+if (($taskUi | ConvertFrom-Json).layouts.Count -ne 8) { throw 'Missing normal/150% layout checks at tall and small window sizes.' }
 if ((Get-FileHash -LiteralPath $taskSettingsPath).Hash -ne $taskOriginalHash) { throw 'Setup self-test overwrote settings.' }
 $taskFlowSettings = Join-Path $taskTemp 'fresh\settings.local.json'
 $taskFlowCandidate = Join-Path $taskTemp 'fresh\setup-test\candidate.local.json'
