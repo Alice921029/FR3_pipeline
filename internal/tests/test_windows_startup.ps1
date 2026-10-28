@@ -21,6 +21,17 @@ if ($taskPlanObject.install_started -or (Test-Path -LiteralPath $taskPlanPath)) 
 $taskUi = & powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $taskInternalRoot 'windows\Configure.ps1') -SelfTest -SettingsPath $taskSettingsPath
 if ($LASTEXITCODE -ne 0 -or ($taskUi | ConvertFrom-Json).fields -ne 5) { throw 'Setup UI construction failed.' }
 if ((Get-FileHash -LiteralPath $taskSettingsPath).Hash -ne $taskOriginalHash) { throw 'Setup self-test overwrote settings.' }
+$taskFlowSettings = Join-Path $taskTemp 'fresh\settings.local.json'
+$taskFlowCandidate = Join-Path $taskTemp 'fresh\setup-test\candidate.local.json'
+Save-Fr3Settings $taskSettings $taskFlowCandidate
+$taskSaveFlow = & powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $taskInternalRoot 'windows\Configure.ps1') -SelfTestFlow save -SettingsPath $taskFlowSettings
+if ($LASTEXITCODE -ne 0) { throw 'Successful background check did not complete setup.' }
+$taskSaveResult = $taskSaveFlow | ConvertFrom-Json
+if ($taskSaveResult.exit_code -ne 0 -or -not $taskSaveResult.settings_saved -or -not $taskSaveResult.finish_clicked) { throw 'Save/Finish UI lifecycle failed.' }
+$taskFlowHash = (Get-FileHash -LiteralPath $taskFlowSettings).Hash
+$taskFailFlow = & powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File (Join-Path $taskInternalRoot 'windows\Configure.ps1') -SelfTestFlow fail -SettingsPath $taskFlowSettings
+if ($LASTEXITCODE -ne 0 -or ($taskFailFlow | ConvertFrom-Json).exit_code -ne 17) { throw 'Failed background check lost its nonzero exit code.' }
+if ((Get-FileHash -LiteralPath $taskFlowSettings).Hash -ne $taskFlowHash) { throw 'Failed check replaced existing settings.' }
 $taskSettings.blender = Join-Path $taskTemp 'missing-blender.exe'
 if (@(Get-Fr3SettingsErrors $taskSettings $taskRoot).Count -ne 1) { throw 'Missing executable was not detected.' }
-Write-Output 'Windows onboarding checks passed: path validation, install dry run, setup UI and settings preservation.'
+Write-Output 'Windows onboarding checks passed: paths, preflight, setup UI, real background success/failure, settings commit/preservation and Finish click.'

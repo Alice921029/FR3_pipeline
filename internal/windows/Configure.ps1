@@ -1,4 +1,4 @@
-﻿param([switch]$SelfTest, [string]$SettingsPath = "$PSScriptRoot\..\..\settings.local.json")
+﻿param([switch]$SelfTest, [ValidateSet('', 'save', 'fail', 'gpu-save')][string]$SelfTestFlow, [string]$SettingsPath = "$PSScriptRoot\..\..\settings.local.json")
 $ErrorActionPreference = 'Stop'
 $taskInternalRoot = Split-Path -Parent $PSScriptRoot
 $taskProjectRoot = Split-Path -Parent $taskInternalRoot
@@ -25,6 +25,21 @@ $taskButtons = @()
 $taskRunning = $null
 $taskCompletion = $null
 $taskFields = @{}
+$taskLastExitCode = $null
+$taskSetupDir = Join-Path $taskProjectRoot 'runs\setup'
+if ($SelfTestFlow) {
+    if (-not $PSBoundParameters.ContainsKey('SettingsPath')) { throw 'SelfTestFlow requires an explicit isolated -SettingsPath.' }
+    $taskSetupDir = Join-Path (Split-Path -Parent $SettingsPath) 'setup-test'
+}
+$taskCandidatePath = Join-Path $taskSetupDir 'candidate.local.json'
+
+function Test-Fr3SavedSettings {
+    if (-not (Test-Path -LiteralPath $SettingsPath)) { return $false }
+    try {
+        $taskValue = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        return (@(Get-Fr3SettingsErrors $taskValue $taskProjectRoot).Count -eq 0)
+    } catch { return $false }
+}
 
 function Add-Fr3Label($Parent, [string]$Text, [int]$X, [int]$Y, [int]$Width = 820, [int]$Height = 30) {
     $taskLabel = New-Object Windows.Forms.Label
@@ -64,13 +79,17 @@ function Set-Fr3FormSettings($Value) {
 }
 
 function Start-Fr3Background([string]$Executable, [string[]]$Arguments, [string]$Completion) {
-    $taskLogDir = Join-Path $taskProjectRoot 'runs\setup'
+    $taskLogDir = $taskSetupDir
     New-Item -ItemType Directory -Path $taskLogDir -Force | Out-Null
     $taskStamp = Get-Date -Format 'yyyyMMdd_HHmmss_ffff'
     $script:taskOutLog = Join-Path $taskLogDir "$taskStamp.stdout.log"
     $script:taskErrLog = Join-Path $taskLogDir "$taskStamp.stderr.log"
     $taskQuoted = $Arguments | ForEach-Object { '"' + $_.Replace('"', '\"') + '"' }
     $script:taskRunning = Start-Process -FilePath $Executable -ArgumentList $taskQuoted -WorkingDirectory $taskProjectRoot -WindowStyle Hidden -RedirectStandardOutput $taskOutLog -RedirectStandardError $taskErrLog -PassThru
+    # Retain the handle before polling. Windows PowerShell 5.1 otherwise may
+    # return a null ExitCode for an exited process created by Start-Process.
+    $script:taskHeldHandle = $taskRunning.Handle
+    $script:taskLastExitCode = $null
     $script:taskCompletion = $Completion
     foreach ($taskButton in $taskButtons) { $taskButton.Enabled = $false }
     $taskStatus.Text = '執行中；日誌會持續更新。請勿同時啟動其他安裝。'
@@ -163,7 +182,7 @@ $null = Add-Fr3Button $taskExistingTab 'GPU 檢查、儲存並完成' 226 372 24
     $taskCandidateSettings = Read-Fr3FormSettings
     $taskProblems = @(Get-Fr3SettingsErrors $taskCandidateSettings $taskProjectRoot)
     if ($taskProblems.Count) { $taskLog.Text = $taskProblems -join "`r`n"; return }
-    $taskCandidate = Join-Path $taskProjectRoot 'runs\setup\candidate.local.json'
+    $taskCandidate = $taskCandidatePath
     Save-Fr3Settings $taskCandidateSettings $taskCandidate
     Start-Fr3Background $taskCandidateSettings.sam6d_python @('-u', (Join-Path $taskInternalRoot 'scripts\doctor.py'), '--settings', $taskCandidate) 'save'
 }
@@ -179,7 +198,7 @@ $taskLog.Font = New-Object Drawing.Font('Consolas', 9)
 $taskLog.Anchor = 'Top,Bottom,Left,Right'
 $taskForm.Controls.Add($taskLog)
 $null = Add-Fr3Button $taskForm '開啟新手指南' 16 710 170 { Start-Process (Join-Path $taskProjectRoot 'docs\QUICKSTART.md') }
-$null = Add-Fr3Button $taskForm '完成設定' 670 710 210 {
+$taskFinishButton = Add-Fr3Button $taskForm '完成設定' 670 710 210 {
     if (-not (Test-Path -LiteralPath $SettingsPath)) { $taskStatus.Text = '請先完成安裝，或在已有環境頁進行 GPU 檢查並儲存。'; return }
     $taskSaved = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $taskProblems = @(Get-Fr3SettingsErrors $taskSaved $taskProjectRoot)
@@ -187,9 +206,11 @@ $null = Add-Fr3Button $taskForm '完成設定' 670 710 210 {
     $taskForm.DialogResult = 'OK'
     $taskForm.Close()
 }
+$taskFinishButton.Enabled = Test-Fr3SavedSettings
 $taskTimer = New-Object Windows.Forms.Timer
 $taskTimer.Interval = 500
 $taskTimer.Add_Tick({
+    try {
     $taskContent = ''
     foreach ($taskPath in @($taskOutLog, $taskErrLog)) {
         if (Test-Path -LiteralPath $taskPath) { $taskContent += (Get-Content -LiteralPath $taskPath -Raw -Encoding UTF8) + "`r`n" }
@@ -201,17 +222,31 @@ $taskTimer.Add_Tick({
     if ($taskRunning.HasExited) {
         $taskRunning.WaitForExit()
         $taskExitCode = $taskRunning.ExitCode
+        $script:taskLastExitCode = $taskExitCode
         $taskTimer.Stop()
+        $taskRunning.Dispose()
         $script:taskRunning = $null
         foreach ($taskButton in $taskButtons) { $taskButton.Enabled = $true }
-        if ($taskExitCode -ne 0) { $taskStatus.Text = '未完成；請依日誌修正環境後重試。先前的設定保留。'; return }
+        $taskFinishButton.Enabled = Test-Fr3SavedSettings
+        if ($null -eq $taskExitCode) { throw '無法取得背景程式退出碼，設定尚未儲存。請重新開啟最新版設定工具。' }
+        if ($taskExitCode -ne 0) { $taskStatus.Text = "未完成（退出碼 $taskExitCode）；請依日誌修正環境後重試。先前的設定保留。"; return }
         if ($taskCompletion -eq 'save') {
-            Save-Fr3Settings (Get-Content -LiteralPath (Join-Path $taskProjectRoot 'runs\setup\candidate.local.json') -Raw -Encoding UTF8 | ConvertFrom-Json) $SettingsPath
+            Save-Fr3Settings (Get-Content -LiteralPath $taskCandidatePath -Raw -Encoding UTF8 | ConvertFrom-Json) $SettingsPath
         }
         if ($taskCompletion -in @('install', 'save')) {
             Set-Fr3FormSettings (Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json)
+            $taskFinishButton.Enabled = Test-Fr3SavedSettings
             $taskStatus.Text = '環境已通過 GPU 檢查並儲存。按「完成設定」即可返回。'
         } else { $taskStatus.Text = '檢查完成；prerequisites 中的 false 表示仍需安裝的系統軟體。' }
+    }
+    } catch {
+        $taskTimer.Stop()
+        $script:taskLastExitCode = 1
+        if ($taskRunning -and $taskRunning.HasExited) { $taskRunning.Dispose(); $script:taskRunning = $null }
+        foreach ($taskButton in $taskButtons) { $taskButton.Enabled = $true }
+        $taskFinishButton.Enabled = Test-Fr3SavedSettings
+        $taskStatus.Text = '無法完成設定：' + $_.Exception.Message
+        $taskLog.AppendText("`r`nSETUP ERROR: " + $_.Exception.ToString())
     }
 })
 $taskForm.Add_FormClosing({
@@ -227,6 +262,51 @@ if ($SelfTest) {
     $taskForm.Dispose()
     return
 }
+if ($SelfTestFlow) {
+    # Exercise the real child-process/timer/save/Finish lifecycle under WinPS 5.1.
+    $taskFlowTimer = New-Object Windows.Forms.Timer
+    $taskFlowTimer.Interval = 100
+    $taskFlowDeadline = [DateTime]::UtcNow.AddSeconds(90)
+    $taskFlowError = $null
+    $taskFlowFinished = $false
+    $taskFlowOriginal = if (Test-Path -LiteralPath $SettingsPath) { [IO.File]::ReadAllText($SettingsPath) } else { $null }
+    $taskForm.Add_Shown({
+        if (-not (Test-Path -LiteralPath $taskCandidatePath)) { throw 'Test fixture candidate is missing.' }
+        if ($SelfTestFlow -eq 'gpu-save') {
+            $taskFixture = Get-Content -LiteralPath $taskCandidatePath -Raw -Encoding UTF8 | ConvertFrom-Json
+            Start-Fr3Background $taskFixture.sam6d_python @('-u', (Join-Path $taskInternalRoot 'scripts\doctor.py'), '--settings', $taskCandidatePath) 'save'
+        } else {
+            $taskCode = if ($SelfTestFlow -eq 'fail') { 17 } else { 0 }
+            Start-Fr3Background 'powershell.exe' @('-NoProfile', '-Command', "Start-Sleep -Milliseconds 150; exit $taskCode") 'save'
+        }
+        $taskFlowTimer.Start()
+    })
+    $taskFlowTimer.Add_Tick({
+        if ([DateTime]::UtcNow -gt $taskFlowDeadline) { $script:taskFlowError = 'Setup completion timed out.' }
+        elseif ($taskRunning) { return }
+        elseif ($SelfTestFlow -eq 'fail') {
+            $taskNow = if (Test-Path -LiteralPath $SettingsPath) { [IO.File]::ReadAllText($SettingsPath) } else { $null }
+            if ($taskLastExitCode -ne 17 -or $taskNow -cne $taskFlowOriginal) { $script:taskFlowError = 'Failed check replaced settings or lost exit code.' }
+            else { $script:taskFlowFinished = $true }
+        } elseif ($taskLastExitCode -ne 0 -or -not (Test-Fr3SavedSettings) -or -not $taskFinishButton.Enabled) {
+            $script:taskFlowError = 'Successful check did not save settings and enable Finish: ' + $taskStatus.Text
+        } else {
+            $script:taskFlowFinished = $true
+            $taskFinishButton.PerformClick()
+        }
+        $taskFlowTimer.Stop()
+        if ($taskRunning) { $taskRunning.Kill(); $taskRunning.WaitForExit(); $script:taskRunning = $null }
+        if ($taskForm.Visible) { $taskForm.Close() }
+    })
+}
 $taskResult = $taskForm.ShowDialog()
 $taskForm.Dispose()
+if ($SelfTestFlow) {
+    $taskFlowTimer.Dispose()
+    if ($taskFlowError -or -not $taskFlowFinished) { throw "Setup flow failed: $taskFlowError" }
+    if ($SelfTestFlow -ne 'fail' -and $taskResult -ne 'OK') { throw 'Finish did not close the dialog with OK.' }
+    [ordered]@{ flow = $SelfTestFlow; exit_code = $taskLastExitCode; settings_saved = (Test-Fr3SavedSettings); finish_clicked = ($taskResult -eq 'OK') } | ConvertTo-Json
+    return
+}
 if ($taskResult -ne 'OK') { exit 2 }
+exit 0
