@@ -76,3 +76,11 @@ Windows 本機：22 項適用測試通過，8 項 Linux 專用測試略過；主
 尺度估計接受，但最大模型邊長仍約 140.84 mm，保留先前約 20% 尺寸偏差的限制。觀測一致性通過不能替代真值精度驗證。摘要另存 [cross_platform_validation.json](cross_platform_validation.json)。
 
 **尚未驗證：Linux NVIDIA 實機上的首次整合安裝與完整 GPU 推論、乾淨新 Windows 電腦的全新安裝。** 本機 Windows 通過與 Ubuntu CPU／視窗 CI 均不能代替這兩項。Linux 部署時需依 [LINUX.md 的驗收步驟](LINUX.md#6-跨系統協作與驗收) 實跑安裝、doctor 與完整範例，再記錄機器規格及結果。
+
+## Windows 設定完成按鈕修正（2026-10-28）
+
+在 Windows PowerShell 5.1 重現：Start-Process -PassThru 啟動背景程式，若未先保留 process handle，結束後即使 HasExited=true，ExitCode 仍可能是 null。原設定視窗將 null -ne 0 判成失敗，造成 GPU 檢查已成功卻沒有儲存設定。
+
+修正為啟動後立即保留 handle，取得實際退出碼再儲存；設定尚未有效儲存時停用「完成設定」，背景完成處理異常時顯示錯誤。Setup_Pipeline.cmd 改由 Launch.ps1 -Configure 啟動，完成設定後會進入主視窗。
+
+Windows 測試新增真正的 WinForms 訊息迴圈與背景程式：成功退出 0 會儲存設定、啟用並點擊 Finish，以 OK 關閉；退出 17 會保留原設定，不會被當成成功。本機另以實際 SAM6D/Trellis GPU 檢查執行同一視窗流程，結果 exit_code=0、settings_saved=true、finish_clicked=true。這次驗證設定流程，未重新執行模型生成與姿態估計。
