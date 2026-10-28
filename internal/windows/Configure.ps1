@@ -303,7 +303,7 @@ if ($SelfTest) {
     $taskLayouts = @()
     foreach ($taskScale in @(1.0, 1.5)) {
         if ($taskScale -ne 1.0) { $taskForm.Scale([Drawing.SizeF]::new($taskScale, $taskScale)) }
-        foreach ($taskSize in @(@(900, 760), @(900, 540), @(640, 480))) {
+        foreach ($taskSize in @(@(900, 1000), @(900, 760), @(900, 540), @(640, 480))) {
             $taskForm.ClientSize = New-Object Drawing.Size($taskSize[0], $taskSize[1])
             $taskForm.PerformLayout()
             $taskLayout.PerformLayout()
