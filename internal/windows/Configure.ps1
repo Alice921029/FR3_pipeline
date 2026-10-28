@@ -1,4 +1,4 @@
-﻿param([switch]$SelfTest, [ValidateSet('', 'save', 'fail', 'gpu-save')][string]$SelfTestFlow, [string]$SettingsPath = "$PSScriptRoot\..\..\settings.local.json")
+﻿param([switch]$SelfTest, [ValidateSet('', 'save', 'fail', 'gpu-save')][string]$SelfTestFlow, [string]$SelfTestImagePath, [string]$SettingsPath = "$PSScriptRoot\..\..\settings.local.json")
 $ErrorActionPreference = 'Stop'
 $taskInternalRoot = Split-Path -Parent $PSScriptRoot
 $taskProjectRoot = Split-Path -Parent $taskInternalRoot
@@ -9,17 +9,33 @@ Add-Type -AssemblyName System.Drawing
 $taskForm = New-Object Windows.Forms.Form
 $taskForm.Text = 'FR3_pipeline - 首次設定 / 環境設定'
 $taskForm.Size = New-Object Drawing.Size(920, 800)
-$taskForm.MinimumSize = $taskForm.Size
+$taskForm.MinimumSize = New-Object Drawing.Size(520, 420)
 $taskForm.StartPosition = 'CenterScreen'
 $taskForm.Font = New-Object Drawing.Font('Microsoft JhengHei', 10)
+$taskLayout = New-Object Windows.Forms.TableLayoutPanel
+$taskLayout.Dock = 'Fill'
+$taskLayout.ColumnCount = 1
+$taskLayout.RowCount = 4
+$taskLayout.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new('Percent', 100)) | Out-Null
+$taskLayout.RowStyles.Add([Windows.Forms.RowStyle]::new('Percent', 60)) | Out-Null
+$taskLayout.RowStyles.Add([Windows.Forms.RowStyle]::new('AutoSize')) | Out-Null
+$taskLayout.RowStyles.Add([Windows.Forms.RowStyle]::new('Percent', 40)) | Out-Null
+$taskLayout.RowStyles.Add([Windows.Forms.RowStyle]::new('AutoSize')) | Out-Null
+$taskForm.Controls.Add($taskLayout)
+$taskEditor = New-Object Windows.Forms.Panel
+$taskEditor.Dock = 'Fill'
+$taskEditor.AutoScroll = $true
+$taskLayout.Controls.Add($taskEditor, 0, 0)
 $taskTabs = New-Object Windows.Forms.TabControl
 $taskTabs.Dock = 'Top'
 $taskTabs.Height = 450
-$taskForm.Controls.Add($taskTabs)
+$taskEditor.Controls.Add($taskTabs)
 $taskInstallTab = New-Object Windows.Forms.TabPage
 $taskInstallTab.Text = '新電腦：整合安裝'
+$taskInstallTab.AutoScroll = $true
 $taskExistingTab = New-Object Windows.Forms.TabPage
 $taskExistingTab.Text = '已有環境：選取位置'
+$taskExistingTab.AutoScroll = $true
 $taskTabs.TabPages.AddRange(@($taskInstallTab, $taskExistingTab))
 $taskButtons = @()
 $taskRunning = $null
@@ -186,7 +202,11 @@ $null = Add-Fr3Button $taskExistingTab 'GPU 檢查、儲存並完成' 226 372 24
     Save-Fr3Settings $taskCandidateSettings $taskCandidate
     Start-Fr3Background $taskCandidateSettings.sam6d_python @('-u', (Join-Path $taskInternalRoot 'scripts\doctor.py'), '--settings', $taskCandidate) 'save'
 }
-$taskStatus = Add-Fr3Label $taskForm '新電腦先安裝前置軟體；已有環境可直接切換至「已有環境」頁籤。' 16 458 865 30
+$taskStatus = Add-Fr3Label $taskLayout '新電腦先安裝前置軟體；已有環境可直接切換至「已有環境」頁籤。' 0 0 865 36
+$taskLayout.SetCellPosition($taskStatus, [Windows.Forms.TableLayoutPanelCellPosition]::new(0, 1))
+$taskStatus.Dock = 'Fill'
+$taskStatus.AutoSize = $true
+$taskStatus.Padding = New-Object Windows.Forms.Padding(8)
 $taskLog = New-Object Windows.Forms.TextBox
 $taskLog.Multiline = $true
 $taskLog.ReadOnly = $true
@@ -195,10 +215,17 @@ $taskLog.WordWrap = $false
 $taskLog.Location = New-Object Drawing.Point(16, 492)
 $taskLog.Size = New-Object Drawing.Size(865, 207)
 $taskLog.Font = New-Object Drawing.Font('Consolas', 9)
-$taskLog.Anchor = 'Top,Bottom,Left,Right'
-$taskForm.Controls.Add($taskLog)
-$null = Add-Fr3Button $taskForm '開啟新手指南' 16 710 170 { Start-Process (Join-Path $taskProjectRoot 'docs\QUICKSTART.md') }
-$taskFinishButton = Add-Fr3Button $taskForm '完成設定' 670 710 210 {
+$taskLog.Dock = 'Fill'
+$taskLayout.Controls.Add($taskLog, 0, 2)
+$taskFooter = New-Object Windows.Forms.FlowLayoutPanel
+$taskFooter.Dock = 'Fill'
+$taskFooter.AutoSize = $true
+$taskFooter.AutoSizeMode = 'GrowAndShrink'
+$taskFooter.FlowDirection = 'RightToLeft'
+$taskFooter.WrapContents = $true
+$taskFooter.Padding = New-Object Windows.Forms.Padding(8)
+$taskLayout.Controls.Add($taskFooter, 0, 3)
+$taskFinishButton = Add-Fr3Button $taskFooter '完成設定' 0 0 210 {
     if (-not (Test-Path -LiteralPath $SettingsPath)) { $taskStatus.Text = '請先完成安裝，或在已有環境頁進行 GPU 檢查並儲存。'; return }
     $taskSaved = Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $taskProblems = @(Get-Fr3SettingsErrors $taskSaved $taskProjectRoot)
@@ -206,6 +233,8 @@ $taskFinishButton = Add-Fr3Button $taskForm '完成設定' 670 710 210 {
     $taskForm.DialogResult = 'OK'
     $taskForm.Close()
 }
+$null = Add-Fr3Button $taskFooter '開啟新手指南' 0 0 170 { Start-Process (Join-Path $taskProjectRoot 'docs\QUICKSTART.md') }
+$taskForm.AcceptButton = $taskFinishButton
 $taskFinishButton.Enabled = Test-Fr3SavedSettings
 $taskTimer = New-Object Windows.Forms.Timer
 $taskTimer.Interval = 500
@@ -253,12 +282,47 @@ $taskForm.Add_FormClosing({
     param($Sender, $EventArgs)
     if ($taskRunning) { $EventArgs.Cancel = $true; $taskStatus.Text = '工作仍在執行，請等待完成後關閉。' }
 })
+$taskForm.Add_Shown({
+    # Font/DPI scaling can enlarge the form beyond the screen. Keep its footer
+    # on-screen; the editor and log independently scroll inside the remaining space.
+    $taskArea = [Windows.Forms.Screen]::FromControl($taskForm).WorkingArea
+    $taskWidth = [Math]::Min($taskForm.Width, $taskArea.Width - 16)
+    $taskHeight = [Math]::Min($taskForm.Height, $taskArea.Height - 16)
+    $taskForm.MinimumSize = New-Object Drawing.Size([Math]::Min(520, $taskWidth), [Math]::Min(420, $taskHeight))
+    $taskForm.Size = New-Object Drawing.Size($taskWidth, $taskHeight)
+    $taskForm.Location = New-Object Drawing.Point(($taskArea.Left + [int](($taskArea.Width - $taskWidth) / 2)), ($taskArea.Top + [int](($taskArea.Height - $taskHeight) / 2)))
+})
 if (Test-Path -LiteralPath $SettingsPath) {
     Set-Fr3FormSettings (Get-Content -LiteralPath $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json)
     $taskTabs.SelectedTab = $taskExistingTab
 }
 if ($SelfTest) {
-    [ordered]@{ fields = $taskFields.Count; pages = $taskTabs.TabCount; buttons = $taskButtons.Count; saved_settings_changed = $false } | ConvertTo-Json
+    $taskForm.Show()
+    [Windows.Forms.Application]::DoEvents()
+    $taskForm.MinimumSize = New-Object Drawing.Size(0, 0)
+    $taskLayouts = @()
+    foreach ($taskScale in @(1.0, 1.5)) {
+        if ($taskScale -ne 1.0) { $taskForm.Scale([Drawing.SizeF]::new($taskScale, $taskScale)) }
+        foreach ($taskSize in @(@(900, 760), @(900, 540), @(640, 480))) {
+            $taskForm.ClientSize = New-Object Drawing.Size($taskSize[0], $taskSize[1])
+            $taskForm.PerformLayout()
+            $taskLayout.PerformLayout()
+            $taskFooter.PerformLayout()
+            $taskBounds = $taskForm.RectangleToClient($taskFinishButton.RectangleToScreen($taskFinishButton.ClientRectangle))
+            if (-not $taskForm.ClientRectangle.Contains($taskBounds)) { throw "Finish is outside the client area: $taskSize / $taskScale / $taskBounds" }
+            $taskFooterBounds = $taskForm.RectangleToClient($taskFooter.RectangleToScreen($taskFooter.ClientRectangle))
+            $taskLogBounds = $taskForm.RectangleToClient($taskLog.RectangleToScreen($taskLog.ClientRectangle))
+            if ($taskLogBounds.Bottom -gt $taskFooterBounds.Top) { throw 'Log overlaps the footer.' }
+            $taskLayouts += [ordered]@{ width = $taskSize[0]; height = $taskSize[1]; scale = $taskScale; finish_visible = $true }
+        }
+    }
+    if ($SelfTestImagePath) {
+        $taskBitmap = New-Object Drawing.Bitmap($taskForm.Width, $taskForm.Height)
+        $taskForm.DrawToBitmap($taskBitmap, [Drawing.Rectangle]::new(0, 0, $taskForm.Width, $taskForm.Height))
+        $taskBitmap.Save($SelfTestImagePath, [Drawing.Imaging.ImageFormat]::Png)
+        $taskBitmap.Dispose()
+    }
+    [ordered]@{ fields = $taskFields.Count; pages = $taskTabs.TabCount; buttons = $taskButtons.Count; saved_settings_changed = $false; layouts = $taskLayouts } | ConvertTo-Json -Depth 4
     $taskForm.Dispose()
     return
 }
