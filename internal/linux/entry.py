@@ -119,6 +119,7 @@ def main(argv=None):
     inputs.add_argument('--input-dir', type=Path, help='Folder with rgb.png, depth.png/npy and camera.json')
     run.add_argument('--box', type=float, nargs=4, metavar=('X1','Y1','X2','Y2'))
     run.add_argument('--mask', type=Path)
+    run.add_argument('--reference', type=Path, nargs='+', help='Target-object modeling RGB images, separate from scene RGB-D')
     run.add_argument('--size-mm', type=float, help='Measured longest bounding-box edge; otherwise depth fitting')
     run.add_argument('--check', action='store_true')
     run.add_argument('--prepare-only', action='store_true')
@@ -155,8 +156,8 @@ def main(argv=None):
         return 0
     if not args.settings.is_file():
         raise ValueError('First run: bash Setup_Pipeline.sh (see docs/LINUX.md). Missing ' + str(args.settings))
-    if (args.box or args.mask or args.size_mm is not None) and not args.input_dir:
-        parser.error('--box, --mask and --size-mm require --input-dir')
+    if (args.box or args.mask or args.reference or args.size_mm is not None) and not args.input_dir:
+        parser.error('--box, --mask, --reference and --size-mm require --input-dir')
     settings = load_settings(args.settings.resolve())
     env = model_environment(settings['sam6d_python'])
     env['PYTHONPATH'] = str(INTERNAL)
@@ -170,6 +171,8 @@ def main(argv=None):
             command += ['--box'] + list(map(str, args.box))
         if args.mask:
             command += ['--mask', str(args.mask.resolve())]
+        if args.reference:
+            command += ['--reference'] + [str(path.resolve()) for path in args.reference]
         if args.size_mm is not None:
             command += ['--size-mm', str(args.size_mm)]
         if args.check:

@@ -10,12 +10,20 @@ import sys
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--code", type=Path, required=True)
-    parser.add_argument("--mode", choices=["segment", "pose", "mask"], required=True)
+    parser.add_argument("--mode", choices=["segment", "pose", "mask", "locate", "reference"], required=True)
     parser.add_argument("--batch-size", type=int, default=2)
     args, remaining = parser.parse_known_args()
-    folder = args.code / ("Instance_Segmentation_Model" if args.mode in ("segment", "mask") else "Pose_Estimation_Model")
+    folder = args.code / ("Instance_Segmentation_Model" if args.mode in ("segment", "mask", "locate", "reference") else "Pose_Estimation_Model")
     os.chdir(folder)
     sys.path.insert(0, str(folder))
+    if args.mode == 'reference':
+        from fr3.auto_target import isolate_reference
+        isolate_reference(remaining, folder/'checkpoints/segment-anything/sam_vit_h_4b8939.pth')
+        return
+    if args.mode == 'locate':
+        from fr3.auto_target import locate
+        locate(remaining)
+        return
     if args.mode == "mask":
         from PIL import Image
         import numpy as np

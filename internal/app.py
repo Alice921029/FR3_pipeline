@@ -23,41 +23,51 @@ class App:
         window.geometry("1000x880")
         self.refs, self.masks, self.target_box = [], [], None
         self.events, self.running, self.latest = queue.Queue(), False, None
+        self.automatic = tk.BooleanVar(value=True)
         self.fields = {key: tk.StringVar(value=value) for key, value in (
             ("name", "my_object"), ("rgb", ""), ("depth", ""), ("camera", ""), ("mask", ""),
             ("existing_mesh", ""), ("size_mm", ""), ("axis", "longest"), ("method", "depth_fit"))}
         main = ttk.Frame(window, padding=16)
         main.pack(fill="both", expand=True)
-        ttk.Label(main, text="FR3_pipeline｜準備 RGB-D → 選定物件 → 執行 → 查看結果", font=("Microsoft JhengHei", 13)).pack(anchor="w")
+        ttk.Label(main, text="FR3_pipeline｜物體 RGB 建模 → 場景自動比對 → 尺度校正 → SAM6D", font=("Microsoft JhengHei", 13)).pack(anchor="w")
         toolbar = ttk.Frame(main)
         toolbar.pack(fill='x', pady=8)
         ttk.Button(toolbar, text='匯入 RGB-D 資料夾', command=self.import_folder).pack(side='left')
         ttk.Button(toolbar, text='載入範例', command=self.load_example).pack(side='left', padx=8)
         ttk.Button(toolbar, text='首次設定／環境設定', command=self.configure).pack(side='left', padx=8)
         ttk.Button(toolbar, text='新手指南', command=lambda: open_path(ROOT / 'docs/QUICKSTART.md')).pack(side='left')
-        ttk.Label(main, text='建模與辨識使用同一張 RGB 時，可直接使用下方按鈕；程式會沿用你框選的物件去背。').pack(anchor='w')
+        ttk.Label(main, text='準備單一目標物的建模照片，以及含有該物體的場景 RGB、原始深度與相機參數。').pack(anchor='w')
+        ttk.Checkbutton(main, text='自動尋找目標與校正尺度（不需框選、遮罩或輸入尺寸）',
+                        variable=self.automatic, command=self.toggle_mode).pack(anchor='w', pady=6)
         ref = ttk.Frame(main)
         ref.pack(fill="x", pady=8)
-        ttk.Button(ref, text="1. 選取參考影像（可多張）", command=self.choose_refs).pack(side="left")
+        ttk.Button(ref, text="1. 選取物體建模 RGB（可多視角）", command=self.choose_refs).pack(side="left")
         self.ref_label = ttk.Label(ref, text="未選取")
         self.ref_label.pack(side="left", padx=10)
-        ttk.Button(ref, text="參考遮罩（選用）", command=self.choose_masks).pack(side="left")
+        self.ref_mask_button = ttk.Button(ref, text="參考遮罩（選用）", command=self.choose_masks)
         self.mask_label = ttk.Label(ref, text="0 張")
-        self.mask_label.pack(side="left", padx=8)
-        ttk.Button(ref, text='使用場景 RGB 建模', command=self.use_query_rgb).pack(side='left', padx=8)
+        self.use_scene_button = ttk.Button(ref, text='使用場景 RGB 建模', command=self.use_query_rgb)
+        self.manual = ttk.LabelFrame(main, text='手動／既有模型模式（進階選用）', padding=8)
         form = ttk.Frame(main)
         form.pack(fill="x")
         form.columnconfigure(1, weight=1)
         for row, (key, title) in enumerate((
                 ("name", "工作名稱（英數字）"), ("rgb", "2. 場景 RGB"), ("depth", "3. 對齊深度 PNG／NPY"),
-                ("camera", "4. camera.json"), ("mask", "目標遮罩（選用）"), ("existing_mesh", "既有模型（選用，略過生成）"))):
+                ("camera", "4. camera.json"))):
             ttk.Label(form, text=title).grid(row=row, column=0, sticky="w", pady=5)
             ttk.Entry(form, textvariable=self.fields[key]).grid(row=row, column=1, sticky="ew", padx=8)
             if key != "name":
                 ttk.Button(form, text="選擇", command=lambda k=key: self.choose(k)).grid(row=row, column=2)
             if key == 'camera':
                 ttk.Button(form, text='填寫相機參數', command=self.edit_camera).grid(row=row, column=3, padx=6)
-        scale = ttk.LabelFrame(main, text="5. 尺度校正", padding=10)
+        manual_form = ttk.Frame(self.manual)
+        manual_form.pack(fill='x')
+        manual_form.columnconfigure(1, weight=1)
+        for row, (key, title) in enumerate((('mask', '場景目標遮罩'), ('existing_mesh', '既有模型（略過生成）'))):
+            ttk.Label(manual_form, text=title).grid(row=row, column=0, sticky='w')
+            ttk.Entry(manual_form, textvariable=self.fields[key]).grid(row=row, column=1, sticky='ew', padx=8)
+            ttk.Button(manual_form, text='選擇', command=lambda k=key:self.choose(k)).grid(row=row, column=2)
+        scale = ttk.LabelFrame(self.manual, text="尺度校正", padding=10)
         scale.pack(fill="x", pady=10)
         ttk.Radiobutton(scale, text="已知物體尺寸（mm）", variable=self.fields["method"], value="known_dimension").grid(row=0, column=0, sticky="w")
         ttk.Entry(scale, textvariable=self.fields["size_mm"], width=12).grid(row=0, column=1, padx=10)
@@ -67,13 +77,14 @@ class App:
         self.box_label = ttk.Label(scale, text="未框選；可提供目標遮罩")
         self.box_label.grid(row=2, column=0, columnspan=3, sticky="w")
         ttk.Label(scale, text='已知尺寸的 longest 是模型包圍盒最大邊；請填實際量測值。').grid(row=3, column=0, columnspan=3, sticky='w', pady=4)
-        ttk.Label(main, text="RGB 本身沒有實際尺度；深度須為光軸 Z、已對齊 RGB。Trellis 輸出為網格模型。\nRGB-D 尺度是估計值；遮擋、背景混入及生成形狀差異可能使校正失敗。", foreground="#555555").pack(anchor="w")
+        self.manual_before = ttk.Label(main, text="深度須為光軸 Z、已對齊場景 RGB；物體照片可以是另一個視角。\n程式自動分割及比對目標，再估計 mesh 的毫米尺度；形狀差異或遮擋可能使檢查不通過。", foreground="#555555")
+        self.manual_before.pack(anchor='w')
         buttons = ttk.Frame(main)
         buttons.pack(fill="x", pady=12)
         ttk.Button(buttons, text="載入設定", command=self.load).pack(side="left", padx=3)
         ttk.Button(buttons, text="儲存設定", command=self.save_dialog).pack(side="left", padx=3)
         ttk.Button(buttons, text="檢查輸入", command=lambda: self.start(check=True)).pack(side="left", padx=3)
-        self.run_button = ttk.Button(buttons, text="6. 執行完整流程", command=self.start)
+        self.run_button = ttk.Button(buttons, text="執行完整流程", command=self.start)
         self.run_button.pack(side="left", padx=12)
         ttk.Button(buttons, text="開啟最近結果", command=self.open_result).pack(side="left", padx=3)
         ttk.Button(buttons, text='查看結果報告', command=self.open_report).pack(side='left', padx=3)
@@ -81,7 +92,7 @@ class App:
         self.stage.pack(anchor='w', pady=4)
         self.log = tk.Text(main, height=18, wrap="word", font=("Consolas", 10))
         self.log.pack(fill="both", expand=True)
-        self.log.insert("end", "每次建立新的結果目錄；完成後查看 pose_overlay.png、pose.json 與 scale_report.json。\n")
+        self.log.insert("end", "自動模式只需物體建模 RGB＋場景 RGB／原始深度／相機參數。每次建立新的結果目錄。\n")
         window.after(100, self.poll)
         window.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -90,8 +101,13 @@ class App:
         if path:
             try:
                 from fr3.jobs import discover_folder
-                self.apply_job(discover_folder(path), Path(path))
-                self.stage.config(text='資料已載入；請檢查相機參數，並框選目標物件。')
+                job = discover_folder(path)
+                if self.automatic.get():
+                    job['target_selection'] = {'mode':'automatic'}
+                    if not job['reference_images']:
+                        job['reference_images'] = self.refs
+                self.apply_job(job, Path(path))
+                self.stage.config(text='場景已載入；選擇物體建模 RGB 後，即可檢查輸入並自動執行。')
             except Exception as exc:
                 messagebox.showerror('資料夾格式', str(exc))
 
@@ -234,7 +250,26 @@ class App:
 
     def job(self):
         from fr3.jobs import make_job
-        return make_job({key: value.get() for key, value in self.fields.items()}, self.refs, self.masks, self.target_box)
+        fields = {key: value.get() for key, value in self.fields.items()}
+        if self.automatic.get():
+            if not self.refs:
+                raise ValueError('請選擇單一目標物的建模 RGB，場景 RGB-D 用於尋找該物體及校正尺度。')
+            fields.update(method='depth_fit', mask='', existing_mesh='')
+        job = make_job(fields, self.refs, self.masks, None if self.automatic.get() else self.target_box)
+        job['target_selection'] = {'mode':'automatic' if self.automatic.get() else 'manual'}
+        return job
+
+    def toggle_mode(self):
+        if self.automatic.get():
+            self.manual.pack_forget()
+            self.use_scene_button.pack_forget()
+            self.ref_mask_button.pack_forget()
+            self.mask_label.pack_forget()
+        else:
+            self.manual.pack(fill='x', pady=6, before=self.manual_before)
+            self.ref_mask_button.pack(side='left')
+            self.mask_label.pack(side='left', padx=8)
+            self.use_scene_button.pack(side='left', padx=8)
 
     def save_dialog(self):
         path = filedialog.asksaveasfilename(defaultextension=".json", initialfile="my_object.local.json")
@@ -268,6 +303,9 @@ class App:
         self.mask_label.config(text='%d 張' % len(self.masks))
         self.target_box = job['query'].get('target_box')
         self.box_label.config(text='目標框：' + str(self.target_box))
+        mode = job.get('target_selection', {}).get('mode')
+        self.automatic.set(mode == 'automatic' if mode else not (job['query'].get('mask') or self.target_box or job['scale'].get('method') == 'known_dimension'))
+        self.toggle_mode()
 
     def start(self, check=False):
         if self.running:
@@ -277,7 +315,9 @@ class App:
             job = self.job()
             if any(not job['query'].get(key) for key in ('rgb','depth','camera')):
                 raise ValueError('請先匯入資料夾，或選擇場景 RGB、原始深度及相機參數。')
-            if job['scale']['method'] == 'depth_fit' and not job['query'].get('mask') and not self.target_box:
+            from fr3.io import load_query
+            load_query(job['query'])
+            if not self.automatic.get() and job['scale']['method'] == 'depth_fit' and not job['query'].get('mask') and not self.target_box:
                 raise ValueError('RGB-D 尺度估計需要目標範圍：請先按「在 RGB 上框選目標」，或選擇目標遮罩。')
             config.write_text(json.dumps(job, ensure_ascii=False, indent=2), encoding="utf-8")
         except Exception as exc:
@@ -312,7 +352,7 @@ class App:
                 self.log.insert("end", value)
                 self.log.see("end")
                 if value.startswith('START '):
-                    labels = {'target_mask':'產生目標遮罩', 'trellis':'Trellis 生成模型', 'scale':'校正模型尺度', 'templates':'建立模板', 'segment':'SAM6D 分割', 'pose':'SAM6D 估計姿態', 'validate_pose':'檢查姿態與深度'}
+                    labels = {'reference_foreground':'SAM 自動處理建模照片前景', 'target_mask':'產生目標遮罩', 'trellis':'Trellis 生成模型', 'bootstrap_templates':'建立無尺度外觀模板', 'auto_target':'SAM6D 自動分割與目標比對', 'auto_scale':'自動選定目標並校正尺度', 'scale':'校正模型尺度', 'templates':'建立毫米模板', 'segment':'SAM6D 分割', 'pose':'SAM6D 估計姿態', 'validate_pose':'檢查姿態與深度'}
                     stage = value[6:].strip()
                     self.stage.config(text='執行中：' + labels.get(stage, stage))
             elif kind == "output":

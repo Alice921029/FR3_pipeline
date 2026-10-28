@@ -17,12 +17,19 @@ def main():
     p.add_argument('--settings', required=True)
     p.add_argument('--box', type=float, nargs=4)
     p.add_argument('--mask', type=Path)
+    p.add_argument('--reference', type=Path, nargs='+')
     p.add_argument('--size-mm', type=float)
     p.add_argument('--check', action='store_true')
     p.add_argument('--prepare-only', action='store_true')
     p.add_argument('--output', type=Path)
     args = p.parse_args()
     job = discover_folder(args.input_dir.resolve())
+    manual = args.box is not None or args.mask is not None or args.size_mm is not None
+    job['target_selection'] = {'mode': 'manual' if manual else 'automatic'}
+    if not manual:
+        job['query'].update(mask=None, target_box=None)
+    if args.reference:
+        job['reference_images'] = [str(path.resolve()) for path in args.reference]
     if args.box:
         job['query']['target_box'] = args.box
     if args.mask:

@@ -76,9 +76,9 @@ class LinuxContracts(unittest.TestCase):
         self.assertIn('INPUT CHECK PASSED', result.stdout)
 
     def test_folder_check_failure_reaches_shell(self):
-        result = self.run_cli('--settings', self.settings(), '--input-dir', ROOT / 'examples/mug', '--check')
+        result = self.run_cli('--settings', self.settings(), '--input-dir', ROOT / 'examples/mug', '--size-mm', -1, '--check')
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('requires query.mask or query.target_box', result.stderr)
+        self.assertIn('must be finite and positive', result.stderr)
 
     def test_headless_launch_explains_cli(self):
         result = self.run_cli('--settings', self.settings())

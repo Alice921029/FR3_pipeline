@@ -60,7 +60,7 @@ bash Setup_Pipeline.sh --runtime-root /data/fr3-runtime --conda /opt/miniconda3/
 | SAM6D | 3.9.23 | 2.0.0 / 11.8 | xformers 0.0.18、GCC 11 編譯 PointNet2 |
 | Trellis | 3.10 | 2.5.1 / 12.4 | xformers 0.0.28.post3、spconv 2.3.8、Kaolin 0.17.0 Linux wheel |
 
-版本依本專案已使用的模型配方固定；Linux 完整 GPU 安裝及推論尚待實機驗證，不能把 CPU CI 或前置檢查視為完整模型測試。Kaolin 的對應 Linux wheel 取自 [NVIDIA 官方索引](https://nvidia-kaolin.s3.us-east-2.amazonaws.com/torch-2.5.1_cu124.html)，SAM6D 與 Trellis 的固定來源見 [THIRD_PARTY.md](THIRD_PARTY.md)。
+版本依本專案已使用的模型配方固定；Linux 完整 GPU 安裝及推論尚待實機驗證，不能把 CPU CI 或前置檢查視為完整模型測試。Kaolin 的對應 Linux wheel 取自 [NVIDIA 官方索引](https://nvidia-kaolin.s3.us-east-2.amazonaws.com/torch-2.5.1_cu124.html)，固定來源與版本記錄於 internal/scripts/fetch_sam6d.py 與 internal/linux/install.py 等安裝程式。
 
 ## 3. 日常使用：桌面視窗
 
@@ -70,7 +70,7 @@ bash Setup_Pipeline.sh --runtime-root /data/fr3-runtime --conda /opt/miniconda3/
 bash Run_Pipeline.sh
 ```
 
-這會自動用 SAM6D 的 Python 開啟操作視窗。按「載入範例」→「檢查輸入」→「執行完整流程」→「查看結果報告」。使用自己的資料時，按「匯入 RGB-D 資料夾」，框選物件、選尺度方式後執行，操作同 [新手指南](QUICKSTART.md)。
+這會自動用 SAM6D 的 Python 開啟操作視窗。按「載入範例」→「檢查輸入」→「執行完整流程」→「查看結果報告」。使用自己的資料時，匯入場景 RGB-D 資料夾並選取單一目標物的建模 RGB；預設自動尋找目標及校正尺度，不需框選，操作同 [新手指南](QUICKSTART.md)。本機新版自動流程的 GPU 驗證平台目前為 Windows。
 
 不需 `chmod`；上述 `bash …` 在下載 ZIP 後也可使用。若要 `./Run_Pipeline.sh`，可先執行 `chmod +x Run_Pipeline.sh Setup_Pipeline.sh`。Linux 檔案管理員對雙擊 `.sh` 的行為不同，因此以終端指令作為一致入口。
 
@@ -90,18 +90,20 @@ my_object/
   rgb.png           場景 RGB
   depth.png         對齊的原始 16-bit 深度；也接受 depth.npy
   camera.json       相機內參與 depth_scale
-  mask.png          選用：場景物件遮罩，可取代 --box
-  reference/        選用：另外的建模影像，否則使用場景 RGB
+  reference/        單一目標的建模影像；也可用 --reference 指定
+    view_01.png
 ```
 
-使用資料夾和物件框時，不必編輯程式或 JSON 工作檔：
+自動模式不必編輯程式或 JSON 工作檔：
 
 ```bash
-bash Run_Pipeline.sh --input-dir /data/my_object --box 120 80 450 410 --check
-bash Run_Pipeline.sh --input-dir /data/my_object --box 120 80 450 410
+bash Run_Pipeline.sh --input-dir /data/my_object --check
+bash Run_Pipeline.sh --input-dir /data/my_object
+# 建模照片存於其他位置時：
+bash Run_Pipeline.sh --input-dir /data/my_object --reference /data/photos/target.png
 ```
 
-`--box` 是原 RGB 的 `[x1 y1 x2 y2]` 像素座標，請依自己的物件調整，不能沿用示範數字。也可 `--mask /data/object_mask.png`。已有真實量測的最大邊長時加 `--size-mm 120`，否則用物件深度估計尺度。相機參數仍須提供，格式見 [INPUTS.md](INPUTS.md)。
+建模照片需包含單一完整物件；場景可含其他物件。省略 --reference 時會讀 reference/ 或 reference.png，不會自動把整張場景用來建模。加入 `--box x1 y1 x2 y2`、`--mask /data/object_mask.png` 或真實量測的 `--size-mm` 時，會切換為手動模式；沒有這些參數時，忽略資料夾內的舊 mask.png，使用自動分割。相機參數仍須提供，格式見 [INPUTS.md](INPUTS.md)。
 
 程式自動依序完成建模、尺度、模板、SAM6D、觀測一致性檢查與報告；失敗時回傳非零 exit code。`--check` 只核對輸入／路徑，不執行模型。每筆輸出存到新的 `runs/` 子目錄，失敗也有 `report.html` 與階段日誌；只有完整檢查通過才會標記 `completed=true`。
 

@@ -10,12 +10,7 @@
     "depth": "depth.png",
     "camera": "camera.json",
     "mask": null,
-    "target_box": [
-      208,
-      130,
-      436,
-      346
-    ]
+    "target_box": null
   },
   "scale": {
     "method": "depth_fit"
@@ -23,5 +18,8 @@
   "trellis": {
     "seed": 42,
     "steps": 12
+  },
+  "target_selection": {
+    "mode": "automatic"
   }
 }

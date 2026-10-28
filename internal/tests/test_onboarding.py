@@ -22,9 +22,9 @@ class Onboarding(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def test_folder_import_uses_scene_rgb_without_separate_reference(self):
+    def test_folder_import_does_not_assume_scene_is_the_target_photo(self):
         job = discover_folder(self.root)
-        self.assertEqual(job['reference_images'], [str(self.rgb)])
+        self.assertEqual(job['reference_images'], [])
         self.assertEqual(job['scale'], {'method':'depth_fit'})
 
     def test_import_resolves_query_subfolder_and_reference_pairing(self):

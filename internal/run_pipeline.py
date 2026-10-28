@@ -40,6 +40,17 @@ def resolve_config(config_path, settings_path):
         if not (code / rel).is_file():
             raise FileNotFoundError(code / rel)
     query = job["query"]
+    scale = job.setdefault('scale', {'method': 'depth_fit'})
+    default_mode = 'manual' if query.get('mask') or query.get('target_box') or scale.get('method') == 'known_dimension' else 'automatic'
+    selection = job.setdefault('target_selection', {'mode': default_mode})
+    if selection.get('mode') not in ('automatic', 'manual'):
+        raise ValueError('target_selection.mode must be automatic or manual')
+    automatic = selection['mode'] == 'automatic'
+    if automatic:
+        # Automatic mode must not silently consume scene masks or old GUI boxes.
+        query['mask'], query['target_box'] = None, None
+        if scale.get('method') != 'depth_fit':
+            raise ValueError('Automatic mode calibrates scale from scene depth; use scale.method=depth_fit')
     for key in ("rgb", "depth", "camera", "mask"):
         if query.get(key):
             query[key] = str(file_path(query[key], config_path.parent))
@@ -57,10 +68,12 @@ def resolve_config(config_path, settings_path):
         if scale.get("axis", "longest") not in ("x", "y", "z", "longest"):
             raise ValueError("Invalid scale.axis")
     elif scale.get("method") == "depth_fit":
-        if not query.get("mask") and not box:
+        if not automatic and not query.get("mask") and not box:
             raise ValueError("depth_fit requires query.mask or query.target_box to identify the object")
     else:
         raise ValueError("scale.method must be known_dimension or depth_fit")
+    if automatic and not job.get('reference_images'):
+        raise ValueError('Automatic mode needs the target-object modeling RGB separately from the scene RGB-D.')
     refs = job.get("reference_images") or ([] if job.get('existing_mesh') else [query['rgb']])
     job["reference_images"] = [str(file_path(p, config_path.parent)) for p in refs]
     masks = job.get("reference_masks") or []
@@ -111,6 +124,7 @@ def main():
     status = {"completed": False, "started_utc": datetime.now(timezone.utc).isoformat(),
               "current_stage": "snapshot_inputs", "timings_seconds": {}, "input_config": str(a.config.resolve()),
               "output": str(out), "ground_truth_used_for_pose_selection": False}
+    status['target_selection'] = job['target_selection']['mode']
 
     def save():
         write_json(out / "run_status.json", status)
@@ -119,7 +133,7 @@ def main():
         status["current_stage"] = stage
         save()
         from fr3.runtime import model_environment
-        env = model_environment(command[0]) if stage in ('target_mask', 'trellis', 'segment', 'pose') else os.environ.copy()
+        env = model_environment(command[0]) if stage in ('reference_foreground', 'target_mask', 'auto_target', 'trellis', 'segment', 'pose') else os.environ.copy()
         env.update(PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8", OMP_NUM_THREADS="4", OPENBLAS_NUM_THREADS="4")
         env["PYTHONPATH"] = str(CODE) + os.pathsep + env.get("PYTHONPATH", "")
         if extra:
@@ -134,7 +148,7 @@ def main():
                 for line in proc.stdout:
                     log.write(line)
                     log.flush()
-                    if stage != "templates" or any(s in line for s in ("TEMPLATE", "Error", "Traceback")):
+                    if stage not in ('templates', 'bootstrap_templates') or any(s in line for s in ("TEMPLATE", "Error", "Traceback")):
                         print(line.rstrip(), flush=True)
                 if proc.wait():
                     raise RuntimeError(stage + " failed; see " + str(out / (stage + ".log")))
@@ -189,6 +203,19 @@ def main():
         write_json(query_dir / "camera.json", {"cam_K": K.flatten().tolist(), "depth_scale": 1.0})
         code = Path(settings["sam6d_root"])
         worker = [settings["sam6d_python"], CODE / "fr3/sam_worker.py", "--code", code]
+        if job['target_selection']['mode'] == 'automatic' and not job.get('existing_mesh'):
+            opaque = []
+            for index, path in enumerate(job['reference_images']):
+                with Image.open(path) as image:
+                    if image.mode != 'RGBA' or image.getchannel('A').getextrema()[0] == 255:
+                        opaque.append((index, path))
+            if opaque and not job.get('reference_masks'):
+                run('reference_foreground', worker + ['--mode', 'reference', '--images'] + [p for _,p in opaque] +
+                    ['--output', out/'reference_foreground'])
+                manifest = read_json(out/'reference_foreground/manifest.json')
+                for (index, _), item in zip(opaque, manifest['images']):
+                    job['reference_images'][index] = item['image']
+                write_json(out/'job.resolved.json', job)
         mask_path = job["query"].get("mask")
         if not mask_path and job["query"].get("target_box"):
             mask_path = query_dir / "target_mask.png"
@@ -211,8 +238,40 @@ def main():
         mesh = load_mesh(mesh_path)
         center = mesh.bounds.mean(0)
         mesh.vertices -= center
+        color = job.get('template_color_rgb')
+        if color is None and (out/'generation/generation.json').is_file():
+            color = read_json(out/'generation/generation.json')['representative_rgb']
+        color = color if color is not None else [0.65, 0.65, 0.65]
         from fr3.scale import known_dimension, fit_depth
-        if job["scale"]["method"] == "known_dimension":
+        if job['target_selection']['mode'] == 'automatic':
+            bootstrap = out/'bootstrap'
+            bootstrap.mkdir()
+            proxy = bootstrap/'model_source_units.ply'
+            mesh.export(proxy)
+            poses = code/'Instance_Segmentation_Model/utils/poses/predefined_poses/cam_poses_level0.npy'
+            run('bootstrap_templates', [settings['blender'], '--background', '--threads', '4', '--python-exit-code', '1',
+                 '--python', CODE/'fr3/render_templates.py'],
+                {'FR3_CAD': proxy, 'FR3_POSES': poses, 'FR3_TEMPLATE_OUTPUT': bootstrap/'templates',
+                 'FR3_COLOR': ','.join(map(str, color)), 'FR3_XYZ_UNITS': 'source_mesh_units_not_metric'})
+            references = sorted((out/'generation').glob('reference_*.png')) or job['reference_images']
+            run('auto_target', worker + ['--mode', 'locate', '--rgb', query_dir/'rgb.png',
+                '--templates', bootstrap/'templates', '--references'] + list(references) + ['--output', out/'auto_target'])
+            from fr3.auto_scale import fit_automatic
+            status['current_stage'] = 'auto_scale'
+            print('START auto_scale', flush=True)
+            save()
+            started = time.perf_counter()
+            factor, report, mask_path = fit_automatic(mesh, depth, K, out/'auto_target', job['scale'])
+            status['timings_seconds']['auto_scale'] = round(time.perf_counter()-started, 3)
+            shutil.copy2(mask_path, query_dir/'target_mask.png')
+            mask_path = query_dir/'target_mask.png'
+            selected = load_mask(mask_path, depth.shape)
+            overlay = rgb.copy()
+            overlay[selected] = (0.7*rgb[selected] + 0.3*np.array([30, 230, 80])).astype(np.uint8)
+            Image.fromarray(overlay).save(out/'auto_target/selected_target.png')
+            job['query']['mask'] = str(mask_path)
+            write_json(out/'job.resolved.json', job)
+        elif job["scale"]["method"] == "known_dimension":
             factor, report = known_dimension(mesh, job["scale"])
         else:
             factor, report = fit_depth(mesh, depth, K, load_mask(mask_path, depth.shape), job["scale"])
@@ -226,11 +285,6 @@ def main():
             raise ValueError("RGB-D scale quality checks failed; see scale_report.json. Improve mask/views or supply a measured dimension.")
         cad = out / "cad"
         cad.mkdir()
-        color = job.get("template_color_rgb")
-        if color is None and (out / "generation/generation.json").exists():
-            color = read_json(out / "generation/generation.json")["representative_rgb"]
-        if color is None:
-            color = [0.65, 0.65, 0.65]
         mesh.vertices *= factor
         mesh.export(cad / "model_mm.ply")
         preview = mesh.copy()

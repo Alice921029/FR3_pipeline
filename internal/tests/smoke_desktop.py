@@ -14,7 +14,21 @@ window.withdraw()
 app = App(window)
 app.load_example()
 window.update_idletasks()
-assert app.job()['query']['target_box'] == [208, 130, 436, 346]
+assert app.job()['target_selection']['mode'] == 'automatic'
+assert app.job()['query']['target_box'] is None
+assert app.job()['query']['mask'] is None
+assert not app.manual.winfo_manager()
+app.automatic.set(False)
+app.toggle_mode()
+window.update_idletasks()
+assert app.manual.winfo_manager() == 'pack'
+app.target_box = [1, 1, 20, 20]
+app.fields['mask'].set('old_scene_mask.png')
+app.automatic.set(True)
+app.toggle_mode()
+assert not app.manual.winfo_manager()
+assert app.job()['query']['mask'] is None
+assert app.job()['query']['target_box'] is None
 window.destroy()
 with tempfile.TemporaryDirectory() as temporary:
     def inspect_and_close(dialog):

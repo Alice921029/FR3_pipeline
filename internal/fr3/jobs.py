@@ -17,11 +17,13 @@ def discover_folder(folder):
     if missing:
         raise ValueError('資料夾缺少：' + '、'.join(missing) + '。請參考 docs/QUICKSTART.md 的資料夾格式。')
     refs = sorted(p for p in (root / 'reference').glob('*') if p.suffix.lower() in IMAGE_SUFFIXES)
+    if not refs and (root/'reference.png').is_file():
+        refs = [root/'reference.png']
     masks = sorted(p for p in (root / 'reference_masks').glob('*.png'))
     if masks and len(masks) != len(refs):
         raise ValueError('reference_masks 的數量必須與 reference 影像一致，並以相同編號配對。')
     name = re.sub(r'[^A-Za-z0-9_-]', '_', root.name).strip('_')[:70] or 'my_object'
-    return {'name': name, 'reference_images': [str(p) for p in refs] or [str(required['rgb'])],
+    return {'name': name, 'reference_images': [str(p) for p in refs],
             'reference_masks': [str(p) for p in masks], 'existing_mesh': None,
             'query': {**{key: str(path) for key, path in required.items()}, 'depth': str(depth),
                       'mask': str(query / 'mask.png') if (query / 'mask.png').is_file() else None, 'target_box': None},

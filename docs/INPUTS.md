@@ -2,7 +2,7 @@
 
 ## 參考影像
 
-`reference_images`：1–16 張同一個物件的 RGB 或 RGBA。不同物件不能混在同一次生成。先試單張清晰 RGBA；多張物件外觀/視角若矛盾，生成可能變形。
+`reference_images`：1–16 張同一個完整物件的 RGB 或 RGBA。自動模式需另外提供目標物照片，用來指定場景中要找的物件；不能省略後直接把多物件場景當成建模照片。RGB 會以 SAM 自動抽取前景，透明 RGBA 可直接沿用。多張物件外觀/視角若矛盾，生成可能變形。
 
 `reference_masks`：選用，單通道 PNG、非零為目標，數量與參考圖一致且尺寸相同。視窗會依檔名排序配對，請使用相同編號。有遮罩時會先組成 RGBA，避免 RGB 自動去背選錯物體。遮罩只用於參考圖，不是 SAM6D 查詢畫面的遮罩。
 
@@ -25,7 +25,20 @@
 
 ## 尺度方式
 
-### 已知尺寸
+### 自動模式（預設）
+
+```json
+"target_selection": {"mode": "automatic"},
+"reference_images": ["reference/target.png"],
+"scale": {"method": "depth_fit"},
+"query": {
+  "rgb": "data/rgb.png", "depth": "data/depth.png", "camera": "data/camera.json"
+}
+```
+
+不需填目標框、場景遮罩或實際尺寸。程式先生成網格，以 SAM6D 的 SAM 分割及 DINOv2 語意／外觀匹配排序場景候選，再對各候選的深度點雲配準尺度。前置模板只有無尺度外觀；通過尺度檢查後才建立毫米 XYZ 模板並執行完整 SAM6D。自動模式忽略外部 query.mask/target_box；候選不可靠或兩個不同物件得分過近時停止。詳見 [自動流程](AUTOMATIC_LOCAL.md)。
+
+### 手動模式：已知尺寸
 
 ```json
 "scale": {"method": "known_dimension", "axis": "z", "size_mm": 100.0}
@@ -33,9 +46,10 @@
 
 此例假設生成模型的局部 Z 軸高度對應實物 100 mm。也可指定 x、y、longest。longest 是模型局部軸對齊包圍盒的最大邊，不是兩點最遠距離；若生成物體歪斜，應先選對軸或修正模型方向。整個網格只乘上一個係數，保持比例。
 
-### RGB-D 估計
+### 手動模式：RGB-D 估計
 
 ```json
+"target_selection": {"mode": "manual"},
 "scale": {"method": "depth_fit"},
 "query": {
   "rgb": "data/rgb.png", "depth": "data/depth.png", "camera": "data/camera.json",
@@ -53,6 +67,6 @@
 
 ## SAM6D 與輸出檢查
 
-給定目標遮罩/框時，先剔除和目標遮罩 IoU <0.25 的 SAM6D proposal。PEM 對剩餘候選估計姿態，再以 RGB-D 檢查模型投影與深度。預設 near-surface/depth median 殘差 <=max(8 mm, CAD 對角長度×6%)、近似遮罩 IoU >=0.35。從通過的候選中選最高 SAM6D 分數。
+自動模式沿用程式自行選定的目標遮罩；手動模式則使用指定的遮罩或框。先剔除和目標遮罩 IoU <0.25 的 SAM6D proposal。PEM 對剩餘候選估計姿態，再以 RGB-D 檢查模型投影與深度。預設 near-surface/depth median 殘差 <=max(8 mm, CAD 對角長度×6%)、近似遮罩 IoU >=0.35。從通過的候選中選最高 SAM6D 分數。
 
-沒有指定目標時，會對每個候選用自身分割遮罩檢查；存在外觀相似物件時仍可能混淆，建議框選目標。通過檢查表示與觀測大致一致，不代表精確真值或可直接控制手臂。
+手動已知尺寸模式若沒有指定目標，會對每個候選用自身分割遮罩檢查；存在外觀相似物件時仍可能混淆。通過檢查表示與觀測大致一致，不代表精確真值或可直接控制手臂。

@@ -83,7 +83,7 @@ links.new(add.outputs["Vector"], emission.inputs[0])
 links.new(emission.outputs[0], output.inputs["Surface"])
 metadata = {"complete": False, "render_scale": float(scale), "bounds_mm": bounds.tolist(),
             "resolution": [512, 512], "K": [[50 / 36 * 512, 0, 255.5], [0, 50 / 36 * 512, 255.5], [0, 0, 1]],
-            "xyz_units": "mm, signed local centered CAD", "texture": False,
+            "xyz_units": os.environ.get('FR3_XYZ_UNITS', "mm, signed local centered CAD"), "texture": False,
             "representative_rgb": color, "poses_opencv": []}
 for i, official in enumerate(poses):
     pose = official.copy()

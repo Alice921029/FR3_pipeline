@@ -63,8 +63,12 @@ def load_query(query):
             raise ValueError("Depth must be a raw 16-bit grayscale PNG or a numeric .npy array")
         with Image.open(depth_path) as image:
             depth = np.asarray(image)
-    if depth.shape != rgb.shape[:2] or depth.dtype.kind not in "uif":
-        raise ValueError("RGB and depth must be registered to the same pixels and have identical dimensions")
+    if depth.shape != rgb.shape[:2]:
+        raise ValueError("RGB and depth must be registered to the same pixels and have identical dimensions.\n"
+            "RGB: %d x %d (%s)\nDepth shape: %s (%s)\n請匯入同一組場景的 RGB、原始 depth.png 與 camera.json；不要混用範例資料。" %
+            (rgb.shape[1], rgb.shape[0], query['rgb'], depth.shape, depth_path))
+    if depth.dtype.kind not in 'uif':
+        raise ValueError('Depth must contain numeric values.')
     camera = read_json(query["camera"])
     K = np.asarray(camera.get("cam_K"), dtype=float).reshape(3, 3)
     if (not np.isfinite(K).all() or K[0, 0] <= 0 or K[1, 1] <= 0
