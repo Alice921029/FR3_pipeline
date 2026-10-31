@@ -35,7 +35,7 @@ Run_Pipeline.cmd
 
 | 內容 | 用途 |
 |---|---|
-| app.py | 選檔、相機參數、框選物體、執行及報告的操作介面 |
+| app.py | 建模照片／場景選檔、相機參數、預設自動目標模式、手動進階控制、執行及報告 |
 | run_pipeline.py | 串接整套流程的主程式 |
 | fr3/ | 資料驗證、工作設定、Trellis/SAM6D worker、尺度、模板、結果與報告 |
 | windows/ | Launch、Configure、整合安裝、SAM6D/Trellis 個別安裝與共用 PowerShell 工具 |

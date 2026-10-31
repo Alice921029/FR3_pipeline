@@ -4,6 +4,7 @@
 
 - reference.png：建模用的馬克杯 RGBA。
 - rgb.png、depth.png、camera.json：另一個視角的對齊 RGB-D，深度為 1 mm/格。
-- 目標框與資料來源：2026-10-19 既有 Isaac Sim 拍攝；與 docs/VALIDATION.md 的完整流程驗證使用相同資料。
+- job.json：預設自動模式，沒有目標框、場景遮罩或已知尺寸；程式從建模照片及場景深度估計目標與尺度。
+- 資料來源：2026-10-19 既有 Isaac Sim 拍攝；影像與早期手動流程驗證共用，現在改由自動流程執行，見 docs/AUTOMATIC_LOCAL.md。
 
 影像為模擬渲染，並非實機精度測試。本範例不包含底層 NVIDIA/YCB 資產或真值姿態，也不把真值遮罩用於推論選答案。生成結果會因模型/GPU數值差異改變；尺度仍需依實際需求驗證。
