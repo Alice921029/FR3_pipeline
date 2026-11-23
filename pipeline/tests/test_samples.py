@@ -26,6 +26,7 @@ class Samples(unittest.TestCase):
             with self.subTest(sample=job.parent.name):
                 resolved = resolve_job(job)
                 self.assertEqual(resolved["cad"]["units"], "mm")
+                self.assertEqual(resolved["cad"]["texture"], "auto")
                 self.assertIsNone(resolved["target"]["mask"])
 
     def test_reference_results_match_ground_truth(self):

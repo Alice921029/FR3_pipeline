@@ -6,14 +6,20 @@
     127.55,
     110.13
   ],
-  "vertices": 3039,
+  "vertices": 3265,
   "faces": 6078,
-  "watertight": true,
+  "files": {
+    "mesh": "object_cad_mm.obj",
+    "material": "object_cad_mm.mtl",
+    "texture": "object_texture.jpg"
+  },
+  "texture": "2048x2048 color texture of the asset, resized to 1024x1024 JPEG",
   "template_color_rgb": [
     0.294,
     0.612,
     0.706
   ],
-  "frame": "asset axes (Z up), origin at the bounding-box center",
-  "source": "NVIDIA Isaac Sim asset .../Props/Mugs/SM_Mug_D1.usd (exported at native size)"
+  "template_color_rgb_note": "only used when job cad.texture is off",
+  "frame": "asset axes (Z up), origin at the bounding-box center of the visible mesh",
+  "source": "NVIDIA Isaac Sim 6.0 Isaac/Props/Mugs/SM_Mug_D1.usd + texture/T_Mug_D1_Albedo.png (visible render mesh, native size)"
 }

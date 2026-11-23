@@ -25,6 +25,10 @@ def write_report(folder):
         details += row("錯誤", status["error"])
     if model:
         details += row("CAD X / Y / Z 尺寸（mm）", " / ".join("%.2f" % v for v in model.get("extents_mm", [])))
+        if model.get("texture_used"):
+            details += row("模板外觀", "CAD 貼圖（%d×%d）" % tuple(model["texture_size"]))
+        elif "texture_used" in model:
+            details += row("模板外觀", "單一代表色 %s（%s）" % (model.get("template_color_rgb"), model.get("texture_not_used_reason")))
     for stage, seconds in status.get("timings_seconds", {}).items():
         details += row("時間：" + stage + "（秒）", seconds)
     if complete and pose:
@@ -43,7 +47,7 @@ def write_report(folder):
     links = []
     for name, label in (("pose.json", "姿態 pose.json"), ("pose_validation.json", "所有候選的檢查"),
                         ("sam6d_results/detection_ism.json", "ISM 分割候選"), ("sam6d_results/detection_pem.json", "PEM 姿態候選"),
-                        ("cad/model_mm.ply", "SAM-6D 使用的 CAD（mm，置中）"), ("run_status.json", "執行紀錄")):
+                        ("cad/model_mm.ply", "SAM-6D 使用的 CAD（mm，置中）"), ("cad/model_textured.obj", "模板用的貼圖 CAD（mm，置中）"), ("run_status.json", "執行紀錄")):
         if (folder / name).is_file():
             links.append("<li><a href=\"" + name + "\">" + escape(label) + "</a></li>")
     for path in sorted(folder.glob("*.log")):

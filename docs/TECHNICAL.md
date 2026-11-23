@@ -8,7 +8,7 @@
 
 | stage | 執行環境 | 程式 | 做什麼 | 輸出 |
 |---|---|---|---|---|
-| `inputs` | 主程式 | `run_sam6d.py` | 複製輸入並記錄 sha256；深度換成 1 mm/格的 uint16；CAD 換成 mm 並移到包圍盒中心 | `inputs/`、`query/`、`cad/model_mm.ply` |
+| `inputs` | 主程式 | `run_sam6d.py` | 複製輸入並記錄 sha256；深度換成 1 mm/格的 uint16；CAD 換成 mm 並移到包圍盒中心（`fr3/cad.py`）；CAD 有貼圖時另外寫出同座標的貼圖 OBJ | `inputs/`、`query/`、`cad/model_mm.ply`、（有貼圖時）`cad/model_textured.obj` |
 | `target_mask`（選用） | SAM-6D | `sam_worker.py --mode mask` | 用 `target.box` 提示 SAM ViT-H 產生目標遮罩 | `query/target_mask.png` |
 | `templates` | Blender 3.3.1 | `fr3/render_templates.py` | 用 SAM-6D 的 42 個視角（`cam_poses_level0.npy`）渲染 `rgb_i.png`、`mask_i.png`、`xyz_i.npy`（mm） | `templates/`（快取在 `cache/templates/`） |
 | `segment` | SAM-6D | `sam_worker.py --mode segment` → 上游 ISM `run_inference_custom.py` | SAM 分割＋模板比對 | `sam6d_results/detection_ism.json` |
@@ -17,7 +17,9 @@
 | `validate` | 主程式 | `fr3/results.py: summarize` | 檢查姿態合法性與 RGB-D 一致性，在通過的候選中選 SAM-6D 分數最高的 | `pose.json`、`pose_validation.json`、`pose_overlay.png` |
 | （結束時） | 主程式 | `fr3/report.py` | 成功或失敗都會產生 | `report.html` |
 
-模板渲染器是本專案自己的 `render_templates.py`（Blender bpy，Cycles 16 spp，512×512，單一代表色，沒有貼圖），**不是**上游的 BlenderProc `Render/render_custom_templates.py`。快取的鍵值包含 CAD、渲染程式、視角檔、代表色和 Blender 執行檔的 sha256，任何一項改變都會重新渲染。
+模板渲染器是本專案自己的 `render_templates.py`（Blender bpy，Cycles 16 spp，512×512），**不是**上游的 BlenderProc `Render/render_custom_templates.py`。有貼圖時匯入 `cad/model_textured.obj`（`axis_forward=Y, axis_up=Z`，座標不轉換），用它的顏色貼圖當 Base Color；沒有貼圖時匯入 `cad/model_mm.ply`，Base Color 是 `template_color_rgb`。兩種情況的粗糙度（0.65）、Metallic（0）、Specular（0.5）、光源和相機都一樣；貼圖的 alpha、法線、粗糙度連結會被拿掉。`templates.py` 會比對 Blender 匯入後的包圍盒和 `cad/model_mm.ply`（容許 0.05 mm），座標系不一致就停止。
+
+快取的鍵值包含 CAD、渲染程式、視角檔、外觀（貼圖 OBJ／MTL／圖檔，或代表色）和 Blender 執行檔的 sha256，任何一項改變都會重新渲染。
 
 ## 2. 與 SAM-6D 之間的檔案介面
 
@@ -26,7 +28,8 @@
 | `query/rgb.png` | RGB uint8 |
 | `query/depth.png` | uint16，**1 格 = 1 mm**，0 = 無效 |
 | `query/camera.json` | `{"cam_K": [9 個值，row-major], "depth_scale": 1.0}` |
-| `cad/model_mm.ply` | mm，原點 = 輸入 CAD 的包圍盒中心，軸向和輸入 CAD 相同 |
+| `cad/model_mm.ply` | mm，原點 = 輸入 CAD 的包圍盒中心，軸向和輸入 CAD 相同；只有幾何（PEM 和一致性檢查用） |
+| `cad/model_textured.obj`／`.mtl`／`model_texture.png` | 和 `model_mm.ply` 相同的頂點與面，加上 UV 和 RGB 貼圖（已乘上材質的顏色係數）；只給模板渲染用 |
 | `templates/` | 42 組 `rgb_i.png`、`mask_i.png`、`xyz_i.npy`，以及 `render_info.json`、`template_manifest.json` |
 | `sam6d_results/detection_ism.json` | ISM 候選；`segmentation` 是 COCO RLE |
 | `sam6d_results/detection_pem.json` | PEM 候選；`R`（3×3）、`t`（mm）、`score` |
@@ -84,9 +87,9 @@
 
 ## 6. 已知限制
 
-- 一致性檢查只看「CAD 放在這個姿態時，和觀測到的深度吻不吻合」，**分辨不出輪廓幾乎相同的翻轉**。例如 `mustard_bottle` 的 180° 顛倒仍然通過。
+- 一致性檢查只看「CAD 放在這個姿態時，和觀測到的深度吻不吻合」，**分辨不出輪廓幾乎相同的翻轉**。例如 `mustard_bottle` 用單色模板時常常繞長軸翻面 180°，仍然通過檢查；用貼圖模板才能分辨。所以 pipeline 以有貼圖的 CAD 為主，8 個樣本也都附貼圖。
 - 對稱物（球、圓柱、立方體）的旋轉沒有唯一解；`evaluate.py` 會依 `symmetry` 計算誤差，pipeline 本身不處理對稱。
-- 模板只有單一代表色，沒有貼圖；外觀相似的物體可能互相混淆，這時請給 `target.box` 或 `target.mask`。
+- CAD 沒有貼圖時，模板只有單一代表色；外觀相似的物體可能互相混淆，這時請給 `target.box` 或 `target.mask`。貼圖只用顏色，不支援頂點色、法線或粗糙度貼圖。
 - 只有 RGB 不能執行；SAM-6D 的 PEM 需要深度點雲。
 - GitHub Actions 只跑 CPU 測試，沒有測 GPU 推論。目前的 GPU 驗證平台是 Windows 11 + RTX 4060 Ti 16GB；Linux 還沒有實機跑過 GPU。
 
@@ -99,6 +102,7 @@
 | `pipeline/evaluate.py` | 用 `ground_truth.json` 評估單一 run |
 | `pipeline/fr3/job.py` | job 與 settings 的驗證（CPU） |
 | `pipeline/fr3/io.py` | 讀 RGB／深度／內參／遮罩／mesh |
+| `pipeline/fr3/cad.py` | CAD 換算、置中、偵測並輸出貼圖 |
 | `pipeline/fr3/sam_worker.py` | 在 SAM-6D 環境中執行 mask／segment／pose |
 | `pipeline/fr3/render_templates.py` | Blender 模板渲染 |
 | `pipeline/fr3/templates.py` | 模板檢查 |

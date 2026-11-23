@@ -2,18 +2,24 @@
   "object": "cookie_box",
   "units": "mm",
   "extents_mm": [
-    163.67,
-    213.37,
-    73.04
+    164.04,
+    213.44,
+    71.8
   ],
-  "vertices": 8194,
+  "vertices": 8411,
   "faces": 16384,
-  "watertight": true,
+  "files": {
+    "mesh": "object_cad_mm.obj",
+    "material": "object_cad_mm.mtl",
+    "texture": "object_texture.jpg"
+  },
+  "texture": "4096x4096 color texture of the asset, resized to 1024x1024 JPEG",
   "template_color_rgb": [
     0.882,
     0.286,
     0.255
   ],
-  "frame": "asset axes (Z up), origin at the bounding-box center",
-  "source": "NVIDIA Isaac Sim asset .../Props/YCB/Axis_Aligned/003_cracker_box.usd (exported at native size)"
+  "template_color_rgb_note": "only used when job cad.texture is off",
+  "frame": "asset axes (Z up), origin at the bounding-box center of the visible mesh",
+  "source": "NVIDIA Isaac Sim 6.0 Isaac/Props/YCB/Axis_Aligned/003_cracker_box.usd + Materials/Textures/003_cracker_box_COLOR.png (visible render mesh, native size)"
 }

@@ -8,6 +8,10 @@ def validate_templates(folder, bounds, verify_hashes):
     metadata = read_json(folder / "render_info.json")
     if not metadata.get("complete") or len(metadata["poses_opencv"]) != 42:
         raise ValueError("Incomplete render metadata")
+    # The renderer measures the bounds of the mesh it imported; a different frame (e.g. a Y-up conversion
+    # of the textured OBJ) would make the XYZ maps disagree with cad/model_mm.ply.
+    if not np.allclose(metadata["bounds_mm"], bounds, atol=0.05):
+        raise ValueError("Rendered mesh bounds %s differ from the CAD bounds %s" % (metadata["bounds_mm"], np.asarray(bounds).tolist()))
     old = read_json(folder / "template_manifest.json") if verify_hashes else {}
     hashes, errors = {}, []
     K = np.asarray(metadata["K"])

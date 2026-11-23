@@ -7,7 +7,7 @@
 
 1. cad模型、場景RGB、深度資訊、相機參數 需要事先擁有
 2. 因SAM6D的輸入要求毫米單位，需要事先轉換
-3. SAM6D中的Blender會渲染出42個視角的樣板
+3. SAM6D中的Blender會渲染出42個視角的樣板（CAD 有貼圖就用貼圖，沒有就用單一代表色）
 4. 結合樣板與場景RGB、深度資訊、相機參數丟入SAM6D(ISM,PEM)
 5. 根據預測出來的位姿估計與場景RGB計算深度殘差、表面殘差、投影遮罩 IoU，在通過的候選中選 SAM-6D 分數最高的作為輸出
 6. 舊版紀錄已移入other
@@ -54,7 +54,8 @@ bash Run_SAM6D.sh samples/mug/job.json
 | `Run_SAM6D.cmd --samples --only mug,banana` | 只跑指定的樣本 |
 | `Run_SAM6D.cmd --doctor` | 用真的 CUDA kernel 檢查 SAM-6D 環境和 Blender |
 
-Linux 把 `Run_SAM6D.cmd` 換成 `bash Run_SAM6D.sh`，參數相同。
+<br>
+Linux 把 Run_SAM6D.cmd 換成 bash Run_SAM6D.sh，參數相同。
 
 ---
 
@@ -65,7 +66,7 @@ Linux 把 `Run_SAM6D.cmd` 換成 `bash Run_SAM6D.sh`，參數相同。
 ```text
 my_object/
 ├─ job.json
-├─ cad/object.ply          PLY／OBJ／STL／GLB 都可以
+├─ cad/object.obj          PLY／OBJ／STL／GLB 都可以；有貼圖時連同 .mtl 和圖檔一起放
 └─ scene/
    ├─ rgb.png
    ├─ depth.png
@@ -77,7 +78,7 @@ my_object/
 ```json
 {
   "name": "my_object",
-  "cad": {"path": "cad/object.ply", "units": "mm"},
+  "cad": {"path": "cad/object.obj", "units": "mm", "texture": "auto"},
   "scene": {"rgb": "scene/rgb.png", "depth": "scene/depth.png", "camera": "scene/camera.json"},
   "target": {"mask": null, "box": null},
   "template_color_rgb": [0.29, 0.61, 0.71]
@@ -89,7 +90,24 @@ my_object/
 | `name` | 1–80 個英數字、`_` 或 `-` |
 | `cad.units` | `mm`、`cm` 或 `m`。換算成 mm 後最大邊必須在 5–2000 mm，用來抓單位填錯 |
 | `target`（選用） | 場景裡有外觀相似的物體時，用 `box: [x1, y1, x2, y2]`（RGB 像素座標）或 `mask`（單通道 PNG，非 0 為目標）指定目標；兩者擇一。不給的話由 SAM-6D 自己找 |
-| `template_color_rgb`（選用） | 模板的代表色，數值 0–1（sRGB）。CAD 沒有貼圖時，填物體的主要顏色能明顯改善比對；預設是灰色 |
+| `cad.texture`（選用） | `auto`（預設）：優先用 CAD 的貼圖渲染模板，沒有貼圖才用代表色。`on`：一定要用貼圖，找不到就報錯（避免貼圖路徑錯了卻沒發現）。`off`：不用貼圖 |
+| `template_color_rgb`（選用） | 只有 CAD 沒有貼圖（或 `cad.texture` 是 `off`）時才用的模板代表色，數值 0–1（sRGB）。填物體的主要顏色能明顯改善比對；預設是灰色 |
+
+### CAD 貼圖
+
+**pipeline 以有貼圖的 CAD 為主，請盡量提供有貼圖的 CAD。** <br>
+預設（`cad.texture: auto`）會用 CAD 的貼圖渲染模板<br>
+只有 CAD 沒有貼圖時，才改用 `template_color_rgb` 單一代表色。<br>
+8 個樣本都附有貼圖 CAD。
+
+貼圖模板和單色模板的其他渲染設定（光源、粗糙度、解析度）完全相同，只有顏色來源不同。
+
+- 支援：
+ 1. OBJ＋MTL＋圖檔（MTL 的 `map_Kd`，圖檔放在 MTL 寫的相對位置）
+ 2. GLB／glTF 的 base color 貼圖
+ 3. 帶 UV 和貼圖的 PLY。
+- 只用顏色貼圖；法線、粗糙度等其他貼圖會被忽略。只有頂點色的模型不算有貼圖，會改用 `template_color_rgb`。
+
 
 `camera.json`：
 
@@ -113,7 +131,8 @@ my_object/
 | `pose_overlay.png` | CAD 包圍盒投影到 RGB |
 | `pose_validation.json` | 每個 PEM 候選的殘差、IoU、是否通過 |
 | `sam6d_results/` | ISM／PEM 原始輸出與 SAM-6D 視覺化 |
-| `cad/model_mm.ply` | SAM-6D 實際使用的 CAD（mm、置中） |
+| `cad/model_mm.ply` | SAM-6D 實際使用的 CAD（mm、置中，只有幾何） |
+| `cad/model_textured.obj`、`.mtl`、`model_texture.png` | 模板渲染用的貼圖 CAD（同樣 mm、置中）；只有使用貼圖時才有 |
 | `run_status.json`、`*.log` | 各階段時間、錯誤與 log |
 
 `pose.json` 的主要欄位：
@@ -142,7 +161,7 @@ my_object/
 [`samples/`](samples) 有 8 個 Isaac Sim 場景，每個都附 CAD、RGB-D、內參、真值和先前的結果：
 <br>
 
-每個樣本約 50–65 秒：
+每個樣本約 40–60 秒：
 1. 模板渲染約 12–18 秒（同一個 CAD 第二次執行會用快取）<br>
 2. 分割約 25–32 秒<br>
 3. 姿態約 7–15 秒
@@ -150,14 +169,16 @@ my_object/
 
 | 樣本 | 平移誤差 | 旋轉誤差 | 備註 |
 |---|---|---|---|
-| banana | 1.39 mm | 0.46° | |
-| baseball | 1.36 mm | 不計 | 球體 |
-| cookie_box | 2.22 mm | 1.05° | |
-| mug | 1.36 mm | 0.50° | |
-| power_drill | 2.56 mm | 0.84° | |
-| rubiks_cube | 1.47 mm | 0.29° | 計入立方體對稱 |
-| soup_can | 2.78 mm | 1.33° | 只比較圓柱軸 |
----
+| banana | 1.20 mm | 0.78° | |
+| baseball | 1.51 mm | 不計 | 球體 |
+| cookie_box | 2.39 mm | 1.00° | |
+| mug | 0.79 mm | 2.67° | |
+| mustard_bottle | 1.99 mm | 0.28° | |
+| power_drill | 2.43 mm | 0.69° | |
+| rubiks_cube | 1.45 mm | 0.17° | 計入立方體對稱 |
+| soup_can | 1.61 mm | 1.25° | 只比較圓柱軸 |
+
+
 
 ## 環境
 
@@ -214,5 +235,5 @@ pipeline/
 <sam6d_python> -m unittest discover -s pipeline\tests -t pipeline
 ```
 
-CPU 測試涵蓋輸入檢查、RLE 解碼、姿態一致性檢查、座標系換算、對稱誤差，以及每個樣本的 job 與真值。
+CPU 測試涵蓋輸入檢查、CAD 貼圖讀取與換算、RLE 解碼、姿態一致性檢查、座標系換算、對稱誤差，以及每個樣本的 job 與真值。
 

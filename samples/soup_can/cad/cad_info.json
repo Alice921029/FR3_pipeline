@@ -2,18 +2,24 @@
   "object": "soup_can",
   "units": "mm",
   "extents_mm": [
-    67.93,
-    103.11,
-    68.72
+    67.66,
+    101.86,
+    67.71
   ],
-  "vertices": 8177,
+  "vertices": 8559,
   "faces": 16382,
-  "watertight": false,
+  "files": {
+    "mesh": "object_cad_mm.obj",
+    "material": "object_cad_mm.mtl",
+    "texture": "object_texture.jpg"
+  },
+  "texture": "4096x4096 color texture of the asset, resized to 1024x1024 JPEG",
   "template_color_rgb": [
     0.871,
     0.616,
     0.569
   ],
-  "frame": "asset axes (Z up), origin at the bounding-box center",
-  "source": "NVIDIA Isaac Sim asset .../Props/YCB/Axis_Aligned/005_tomato_soup_can.usd (exported at native size)"
+  "template_color_rgb_note": "only used when job cad.texture is off",
+  "frame": "asset axes (Z up), origin at the bounding-box center of the visible mesh",
+  "source": "NVIDIA Isaac Sim 5.1 Isaac/Props/YCB/Axis_Aligned/005_tomato_soup_can.usd + Materials/Textures/005_tomato_soup_can_COLOR.png (visible render mesh, native size)"
 }

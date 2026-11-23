@@ -2,18 +2,24 @@
   "object": "rubiks_cube",
   "units": "mm",
   "extents_mm": [
-    72.19,
-    72.19,
-    72.25
+    72.1,
+    72.1,
+    72.1
   ],
-  "vertices": 4576,
+  "vertices": 8271,
   "faces": 9048,
-  "watertight": true,
+  "files": {
+    "mesh": "object_cad_mm.obj",
+    "material": "object_cad_mm.mtl",
+    "texture": "object_texture.jpg"
+  },
+  "texture": "4096x4096 color texture of the asset, resized to 1024x1024 JPEG",
   "template_color_rgb": [
     0.631,
     0.624,
     0.341
   ],
-  "frame": "asset axes (Z up), origin at the bounding-box center",
-  "source": "NVIDIA Isaac Sim asset .../Props/Rubiks_Cube/rubiks_cube.usd (exported at native size)"
+  "template_color_rgb_note": "only used when job cad.texture is off",
+  "frame": "asset axes (Z up), origin at the bounding-box center of the visible mesh",
+  "source": "NVIDIA Isaac Sim 6.0 Isaac/Props/Rubiks_Cube/rubiks_cube.usd + textures/RubikCube_Color.png (visible render mesh, native size)"
 }

@@ -7,9 +7,9 @@ import re
 
 import numpy as np
 
+from .cad import CAD_UNITS_TO_MM, texture_status
 from .io import read_json, file_path, load_query, load_mask, load_mesh
 
-CAD_UNITS_TO_MM = {"mm": 1.0, "cm": 10.0, "m": 1000.0}
 SAM6D_FILES = (
     "Instance_Segmentation_Model/run_inference_custom.py",
     "Pose_Estimation_Model/run_inference_custom.py",
@@ -33,8 +33,10 @@ def resolve_job(job_path):
     cad.setdefault("units", "mm")
     if cad["units"] not in CAD_UNITS_TO_MM:
         raise ValueError("cad.units must be one of mm, cm, m")
+    cad.setdefault("texture", "auto")
     job["cad"] = cad
     mesh = load_mesh(cad["path"])
+    texture_status(mesh, cad["texture"])
     extent_mm = float(np.max(mesh.extents)) * CAD_UNITS_TO_MM[cad["units"]]
     if not 5.0 <= extent_mm <= 2000.0:
         raise ValueError("CAD size %.1f mm is outside 5..2000 mm; check cad.units" % extent_mm)

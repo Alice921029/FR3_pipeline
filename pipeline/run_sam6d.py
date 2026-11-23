@@ -1,9 +1,10 @@
 """Known CAD + scene RGB-D -> SAM-6D 6D pose.
 
 Stages (each model stage runs in the SAM-6D Python and writes <stage>.log):
-  inputs     copy inputs, depth -> 1 mm uint16 PNG, CAD -> centered millimeter PLY
+  inputs     copy inputs, depth -> 1 mm uint16 PNG, CAD -> centered millimeter PLY (+ textured OBJ when the CAD has a texture)
   target     (optional) SAM mask from target.box, or the given target.mask
-  templates  Blender renders 42 SAM-6D template views (rgb/mask/xyz in mm); cached by CAD hash
+  templates  Blender renders 42 SAM-6D template views (rgb/mask/xyz in mm), with the CAD texture or one
+             representative color; cached by the hash of everything that determines the pixels
   segment    SAM-6D ISM -> sam6d_results/detection_ism.json (restricted to the target when given)
   pose       SAM-6D PEM -> sam6d_results/detection_pem.json
   validate   RGB-D consistency checks -> pose.json, pose_overlay.png, pose_validation.json
@@ -33,10 +34,15 @@ def main(argv=None):
     a = p.parse_args(argv)
     sys.path.insert(0, str(PIPELINE))
     from fr3.io import write_json, read_json, sha256, load_query, load_mask, load_mesh
-    from fr3.job import resolve_job, resolve_settings, CAD_UNITS_TO_MM
+    from fr3.job import resolve_job, resolve_settings
+    from fr3.cad import prepare_cad, texture_status
     job = resolve_job(a.job)
     settings = resolve_settings(a.settings)
     if a.check:
+        used, reason = texture_status(load_mesh(job["cad"]["path"]), job["cad"]["texture"])
+        print("CAD TEXTURE: " + ("used for the templates" if used else "not used (%s)" % reason))
+        if not used and job["cad"]["texture"] != "off":
+            print("WARNING: no CAD texture; templates fall back to one color. A textured CAD (OBJ+MTL+image or GLB) is recommended.")
         print("INPUT CHECK PASSED: %s (no GPU/model inference performed)" % job["name"])
         return None
     out = (a.output or ROOT / "runs" / (datetime.now().strftime("%Y%m%d_%H%M%S_") + job["name"])).resolve()
@@ -97,6 +103,7 @@ def main(argv=None):
             job["scene"][key] = snapshot(job["scene"][key], "scene_" + key)
         if job["target"]["mask"]:
             job["target"]["mask"] = snapshot(job["target"]["mask"], "target_mask")
+        cad_source = Path(job["cad"]["path"])
         job["cad"]["path"] = snapshot(job["cad"]["path"], "cad")
         write_json(out / "input_manifest.json", manifest)
         write_json(out / "settings.resolved.json", settings)
@@ -108,17 +115,22 @@ def main(argv=None):
         Image.fromarray(np.rint(depth).astype(np.uint16)).save(query / "depth.png")
         write_json(query / "camera.json", {"cam_K": K.flatten().tolist(), "depth_scale": 1.0})
         # CAD -> millimeters, origin at bounding-box center (required by the template renderer and SAM-6D).
-        mesh = load_mesh(job["cad"]["path"])
-        mesh.apply_scale(CAD_UNITS_TO_MM[job["cad"]["units"]])
-        center = mesh.bounds.mean(0)
-        mesh.vertices -= center
+        # Load from the original location so an OBJ finds its MTL and texture images next to it.
         cad = out / "cad"
-        cad.mkdir()
-        mesh.export(cad / "model_mm.ply")
+        mesh, model_info = prepare_cad(cad_source, job["cad"]["units"], job["cad"]["texture"], cad)
+        center = np.asarray(model_info["cad_center_offset_mm"])
+        textured = model_info["texture_used"]
         color = job.get("template_color_rgb") or [0.65, 0.65, 0.65]
-        write_json(cad / "model_info.json", {"sha256": sha256(cad / "model_mm.ply"), "units": "mm",
-                   "extents_mm": mesh.extents.tolist(), "cad_center_offset_mm": center.tolist(),
-                   "input_units": job["cad"]["units"], "template_color_rgb": color})
+        model_info["template_color_rgb"] = None if textured else color
+        write_json(cad / "model_info.json", model_info)
+        status["template_appearance"] = ("CAD texture %dx%d" % tuple(model_info["texture_size"]) if textured
+                                         else "single color " + str(color))
+        print("CAD TEXTURE: " + ("used (%dx%d)" % tuple(model_info["texture_size"]) if textured
+                                  else "not used (%s); single template color %s" % (model_info["texture_not_used_reason"], color)),
+              flush=True)
+        if not textured and job["cad"]["texture"] != "off":
+            print("WARNING: no CAD texture; templates fall back to one color. A textured CAD (OBJ+MTL+image or GLB) is recommended.",
+                  flush=True)
         code = Path(settings["sam6d_root"])
         worker = [settings["sam6d_python"], PIPELINE / "fr3/sam_worker.py", "--code", code]
         # 2. Optional target restriction.
@@ -130,8 +142,10 @@ def main(argv=None):
         target = load_mask(mask_path, depth.shape) if mask_path else None
         # 3. Templates, cached by everything that determines their pixels.
         poses = code / "Instance_Segmentation_Model/utils/poses/predefined_poses/cam_poses_level0.npy"
+        textured_files = ("model_textured.obj", "model_textured.mtl", "model_texture.png")
+        appearance = "".join(sha256(cad / name) for name in textured_files) if textured else str(color)
         key = (sha256(cad / "model_mm.ply") + sha256(PIPELINE / "fr3/render_templates.py") + sha256(poses)
-               + str(color) + sha256(settings["blender"]))
+               + appearance + sha256(settings["blender"]))
         cache = ROOT / "cache/templates" / hashlib.sha256(key.encode()).hexdigest()
         from fr3.templates import validate_templates
         cached = False
@@ -145,10 +159,12 @@ def main(argv=None):
             if cache.exists():
                 shutil.rmtree(cache)
             cache.mkdir(parents=True)
+            render_env = {"FR3_CAD": cad / "model_mm.ply", "FR3_POSES": poses, "FR3_TEMPLATE_OUTPUT": cache,
+                          "FR3_COLOR": ",".join(map(str, color))}
+            if textured:
+                render_env["FR3_TEXTURED_CAD"] = cad / "model_textured.obj"
             run("templates", [settings["blender"], "--background", "--threads", "4", "--python-exit-code", "1",
-                              "--python", PIPELINE / "fr3/render_templates.py"],
-                {"FR3_CAD": cad / "model_mm.ply", "FR3_POSES": poses, "FR3_TEMPLATE_OUTPUT": cache,
-                 "FR3_COLOR": ",".join(map(str, color))})
+                              "--python", PIPELINE / "fr3/render_templates.py"], render_env)
             validate_templates(cache, mesh.bounds, verify_hashes=False)
         shutil.copytree(cache, out / "templates")
         status["templates_cached"] = cached

@@ -6,14 +6,20 @@
     191.3,
     58.25
   ],
-  "vertices": 8193,
+  "vertices": 8373,
   "faces": 16382,
-  "watertight": false,
+  "files": {
+    "mesh": "object_cad_mm.obj",
+    "material": "object_cad_mm.mtl",
+    "texture": "object_texture.jpg"
+  },
+  "texture": "4096x4096 color texture of the asset, resized to 1024x1024 JPEG",
   "template_color_rgb": [
     0.937,
     0.898,
     0.365
   ],
-  "frame": "asset axes (Z up), origin at the bounding-box center",
-  "source": "NVIDIA Isaac Sim asset .../Props/YCB/Axis_Aligned/006_mustard_bottle.usd (exported at native size)"
+  "template_color_rgb_note": "only used when job cad.texture is off",
+  "frame": "asset axes (Z up), origin at the bounding-box center of the visible mesh",
+  "source": "NVIDIA Isaac Sim 5.1 Isaac/Props/YCB/Axis_Aligned/006_mustard_bottle.usd + Materials/Textures/006_mustard_bottle_COLOR.png (visible render mesh, native size)"
 }

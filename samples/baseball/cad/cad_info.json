@@ -2,18 +2,24 @@
   "object": "baseball",
   "units": "mm",
   "extents_mm": [
-    87.34,
-    87.46,
-    87.78
+    87.06,
+    87.06,
+    87.06
   ],
-  "vertices": 5762,
+  "vertices": 5954,
   "faces": 11520,
-  "watertight": true,
+  "files": {
+    "mesh": "object_cad_mm.obj",
+    "material": "object_cad_mm.mtl",
+    "texture": "object_texture.jpg"
+  },
+  "texture": "2048x2048 color texture of the asset, resized to 1024x1024 JPEG",
   "template_color_rgb": [
     0.855,
     0.839,
     0.816
   ],
-  "frame": "asset axes (Z up), origin at the bounding-box center",
-  "source": "NVIDIA Isaac Sim asset .../NVIDIA/dsready_content/nv_content/common_assets/props_general/ball_baseball_01/ball_baseball_01.usd (exported at native size)"
+  "template_color_rgb_note": "only used when job cad.texture is off",
+  "frame": "asset axes (Z up), origin at the bounding-box center of the visible mesh",
+  "source": "NVIDIA Isaac Sim 6.0 NVIDIA/dsready_content/nv_content/common_assets/props_general/ball_baseball_01/ball_baseball_01.usd + materials/textures/Material_a.png (visible render mesh, native size)"
 }

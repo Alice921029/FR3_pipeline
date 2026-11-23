@@ -54,5 +54,6 @@
     ]
   ],
   "symmetry": "none",
-  "source": "Isaac Sim simulator object pose"
+  "source": "Isaac Sim simulator object pose",
+  "cad": "cad/object_cad_mm.obj (2026-11-23: textured visible mesh; earlier PLY also contained hidden meshes)"
 }

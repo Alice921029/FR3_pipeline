@@ -1,9 +1,11 @@
 {
   "completed": true,
   "timings_seconds": {
-    "segment": 17.869,
-    "pose": 6.94
+    "templates": 17.698,
+    "segment": 23.585,
+    "pose": 7.845
   },
   "ground_truth_used_for_pose_selection": false,
-  "templates_cached": true
+  "template_appearance": "CAD texture 1024x1024",
+  "templates_cached": false
 }

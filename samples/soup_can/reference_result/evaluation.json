@@ -1,7 +1,7 @@
 {
-  "t_err_mm": 2.96,
-  "rot_err_deg": 1.68,
-  "rot_err_plain_deg": 178.37,
+  "t_err_mm": 1.61,
+  "rot_err_deg": 1.25,
+  "rot_err_plain_deg": 6.4,
   "symmetry": "cylinder_y",
-  "note": "Result of the 2026-11-22 run (FR3_pipeline v3, RTX 4060 Ti 16GB)"
+  "note": "Result of the 2026-11-23 run with textured CAD templates (RTX 4060 Ti 16GB)"
 }
