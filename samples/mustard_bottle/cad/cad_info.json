@@ -1,0 +1,19 @@
+{
+  "object": "mustard_bottle",
+  "units": "mm",
+  "extents_mm": [
+    96.02,
+    191.3,
+    58.25
+  ],
+  "vertices": 8193,
+  "faces": 16382,
+  "watertight": false,
+  "template_color_rgb": [
+    0.937,
+    0.898,
+    0.365
+  ],
+  "frame": "asset axes (Z up), origin at the bounding-box center",
+  "source": "NVIDIA Isaac Sim asset .../Props/YCB/Axis_Aligned/006_mustard_bottle.usd (exported at native size)"
+}

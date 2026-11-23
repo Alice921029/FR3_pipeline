@@ -1,0 +1,5 @@
+# CPU-only packages for the unit tests (tests/). The GPU environment is environment/sam6d-requirements.txt.
+numpy>=1.23,<2
+scipy>=1.10
+Pillow>=9.5
+trimesh>=4.0

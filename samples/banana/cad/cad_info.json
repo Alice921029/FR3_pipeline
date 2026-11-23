@@ -1,0 +1,19 @@
+{
+  "object": "banana",
+  "units": "mm",
+  "extents_mm": [
+    197.17,
+    38.52,
+    74.07
+  ],
+  "vertices": 8194,
+  "faces": 16384,
+  "watertight": true,
+  "template_color_rgb": [
+    0.855,
+    0.784,
+    0.137
+  ],
+  "frame": "asset axes (Z up), origin at the bounding-box center",
+  "source": "NVIDIA Isaac Sim asset .../Props/YCB/Axis_Aligned/011_banana.usd (exported at native size)"
+}

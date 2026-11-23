@@ -1,0 +1,78 @@
+{
+  "candidates": [
+    {
+      "score": 0.07918582111597061,
+      "accepted": false,
+      "median_surface_residual_mm": 228.71211031070908,
+      "median_depth_residual_mm": 66.47621143240235,
+      "mask_iou_approx": 0.02623490509694242,
+      "max_residual_mm": 8.0,
+      "meaning": "Consistency with observed RGB-D, not ground-truth pose accuracy"
+    },
+    {
+      "score": 0.10883833467960358,
+      "accepted": false,
+      "median_surface_residual_mm": 67.41215587159932,
+      "median_depth_residual_mm": 79.11742982206727,
+      "mask_iou_approx": 0.1998988423063954,
+      "max_residual_mm": 8.0,
+      "meaning": "Consistency with observed RGB-D, not ground-truth pose accuracy"
+    },
+    {
+      "score": 0.701951265335083,
+      "accepted": true,
+      "median_surface_residual_mm": 0.7603031996627545,
+      "median_depth_residual_mm": 0.5144287791857778,
+      "mask_iou_approx": 0.8893617021276595,
+      "max_residual_mm": 8.0,
+      "meaning": "Consistency with observed RGB-D, not ground-truth pose accuracy"
+    },
+    {
+      "score": 0.06570538133382797,
+      "accepted": false,
+      "median_surface_residual_mm": 79.10310659508467,
+      "median_depth_residual_mm": 78.10370374875026,
+      "mask_iou_approx": 0.18894060283687944,
+      "max_residual_mm": 8.0,
+      "meaning": "Consistency with observed RGB-D, not ground-truth pose accuracy"
+    },
+    {
+      "score": 0.11865513771772385,
+      "accepted": false,
+      "median_surface_residual_mm": 1.8246465701866508,
+      "median_depth_residual_mm": 92.50366724660228,
+      "mask_iou_approx": 0.03756765361349888,
+      "max_residual_mm": 8.0,
+      "meaning": "Consistency with observed RGB-D, not ground-truth pose accuracy"
+    },
+    {
+      "score": 0.28020456433296204,
+      "accepted": false,
+      "median_surface_residual_mm": 1.0285981612752007,
+      "median_depth_residual_mm": 100.76978939595415,
+      "mask_iou_approx": 0.03951734539969834,
+      "max_residual_mm": 8.0,
+      "meaning": "Consistency with observed RGB-D, not ground-truth pose accuracy"
+    },
+    {
+      "score": 0.25460124015808105,
+      "accepted": false,
+      "median_surface_residual_mm": 1.3441062759035578,
+      "median_depth_residual_mm": 97.71100784467762,
+      "mask_iou_approx": 0.03005213124808341,
+      "max_residual_mm": 8.0,
+      "meaning": "Consistency with observed RGB-D, not ground-truth pose accuracy"
+    },
+    {
+      "score": 0.05067737028002739,
+      "accepted": false,
+      "median_surface_residual_mm": 40.302433438476726,
+      "median_depth_residual_mm": 24.24304809693865,
+      "mask_iou_approx": 0.31722106722106724,
+      "max_residual_mm": 8.0,
+      "meaning": "Consistency with observed RGB-D, not ground-truth pose accuracy"
+    }
+  ],
+  "target_constrained": false,
+  "ground_truth_used": false
+}

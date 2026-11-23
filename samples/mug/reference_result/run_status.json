@@ -1,0 +1,9 @@
+{
+  "completed": true,
+  "timings_seconds": {
+    "segment": 17.869,
+    "pose": 6.94
+  },
+  "ground_truth_used_for_pose_selection": false,
+  "templates_cached": true
+}

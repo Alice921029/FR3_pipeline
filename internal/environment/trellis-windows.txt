@@ -1,3 +1,0 @@
-# Windows x64 / Python 3.10
--r trellis-common.txt
-kaolin @ https://nvidia-kaolin.s3.us-east-2.amazonaws.com/torch-2.5.1_cu124/kaolin-0.17.0-cp310-cp310-win_amd64.whl

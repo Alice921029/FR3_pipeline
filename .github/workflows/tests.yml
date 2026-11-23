@@ -1,4 +1,4 @@
-name: CPU contracts and scale tests
+name: CPU contracts and sample checks
 on: [push, pull_request]
 jobs:
   test:
@@ -11,16 +11,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: pip install -r internal/requirements.txt
-      - run: python -m unittest discover -s internal/tests -t internal -v
+      - run: pip install -r pipeline/requirements.txt
+      - run: python -m unittest discover -s pipeline/tests -t pipeline -v
       - name: Check Linux shell syntax
-        run: bash -n Run_Pipeline.sh Setup_Pipeline.sh
-      - name: Construct Linux desktop and configuration UI
-        run: xvfb-run -a python internal/tests/smoke_desktop.py
-  windows-startup:
+        run: bash -n Run_SAM6D.sh Setup_SAM6D.sh
+      - name: Linux launcher usage
+        run: python3 pipeline/linux/launch.py --help
+  windows-scripts:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check setup window and non-destructive installation preflight
+      - name: Parse PowerShell scripts and run the non-destructive prerequisite check
         shell: powershell
-        run: .\internal\tests\test_windows_startup.ps1
+        run: |
+          Get-ChildItem pipeline\windows\*.ps1 | ForEach-Object {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors)
+            if ($errors) { throw "$($_.Name): $errors" }
+          }
+          .\pipeline\windows\Install_SAM6D.ps1 -CheckOnly
+          .\pipeline\windows\Run_SAM6D.ps1

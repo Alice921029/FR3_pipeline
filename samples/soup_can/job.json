@@ -1,0 +1,21 @@
+{
+  "name": "soup_can",
+  "cad": {
+    "path": "cad/object_cad_mm.ply",
+    "units": "mm"
+  },
+  "scene": {
+    "rgb": "scene/rgb.png",
+    "depth": "scene/depth.png",
+    "camera": "scene/camera.json"
+  },
+  "target": {
+    "mask": null,
+    "box": null
+  },
+  "template_color_rgb": [
+    0.871,
+    0.616,
+    0.569
+  ]
+}

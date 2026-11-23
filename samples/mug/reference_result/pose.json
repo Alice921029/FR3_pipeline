@@ -1,0 +1,66 @@
+{
+  "score": 0.5984692573547363,
+  "score_is_probability": false,
+  "R": [
+    [
+      0.9318194389343262,
+      0.3629218637943268,
+      -0.00041500478982925415
+    ],
+    [
+      0.21858099102973938,
+      -0.5621293187141418,
+      -0.797641932964325
+    ],
+    [
+      -0.289715051651001,
+      0.7431676387786865,
+      -0.6031310558319092
+    ]
+  ],
+  "t_mm": [
+    63.129119873046875,
+    -8.492956161499023,
+    926.566162109375
+  ],
+  "T_camera_object_m": [
+    [
+      0.9318194389343262,
+      0.3629218637943268,
+      -0.00041500478982925415,
+      0.06312911987304687
+    ],
+    [
+      0.21858099102973938,
+      -0.5621293187141418,
+      -0.797641932964325,
+      -0.008492956161499024
+    ],
+    [
+      -0.289715051651001,
+      0.7431676387786865,
+      -0.6031310558319092,
+      0.926566162109375
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "coordinate_frame": "OpenCV camera: X right, Y down, Z forward; centered CAD frame",
+  "formula": "p_camera_mm = R @ p_model_mm + t_mm",
+  "candidate_count": 7,
+  "selection": "Highest SAM-6D score among poses passing RGB-D consistency checks",
+  "validation": {
+    "accepted": true,
+    "median_surface_residual_mm": 0.654330745579004,
+    "median_depth_residual_mm": 0.8303980534903417,
+    "mask_iou_approx": 0.8576041330319664,
+    "max_residual_mm": 11.429004778041651,
+    "meaning": "Consistency with observed RGB-D, not ground-truth pose accuracy"
+  },
+  "target_constrained": false,
+  "robot_base_calibrated": false
+}

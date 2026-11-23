@@ -1,0 +1,19 @@
+{
+  "object": "mug",
+  "units": "mm",
+  "extents_mm": [
+    88.81,
+    127.55,
+    110.13
+  ],
+  "vertices": 3039,
+  "faces": 6078,
+  "watertight": true,
+  "template_color_rgb": [
+    0.294,
+    0.612,
+    0.706
+  ],
+  "frame": "asset axes (Z up), origin at the bounding-box center",
+  "source": "NVIDIA Isaac Sim asset .../Props/Mugs/SM_Mug_D1.usd (exported at native size)"
+}

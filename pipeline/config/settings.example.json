@@ -1,0 +1,7 @@
+{
+  "sam6d_python": "C:/path/to/anaconda3/envs/sam6d/python.exe",
+  "sam6d_root": "C:/path/to/SAM-6D/SAM-6D",
+  "blender": "C:/path/to/blender-3.3.1-windows-x64/blender.exe",
+  "pem_batch_size": 2,
+  "pointnet2_backend": "auto"
+}

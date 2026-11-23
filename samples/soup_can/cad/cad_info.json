@@ -1,0 +1,19 @@
+{
+  "object": "soup_can",
+  "units": "mm",
+  "extents_mm": [
+    67.93,
+    103.11,
+    68.72
+  ],
+  "vertices": 8177,
+  "faces": 16382,
+  "watertight": false,
+  "template_color_rgb": [
+    0.871,
+    0.616,
+    0.569
+  ],
+  "frame": "asset axes (Z up), origin at the bounding-box center",
+  "source": "NVIDIA Isaac Sim asset .../Props/YCB/Axis_Aligned/005_tomato_soup_can.usd (exported at native size)"
+}

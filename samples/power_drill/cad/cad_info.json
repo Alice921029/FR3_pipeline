@@ -1,0 +1,19 @@
+{
+  "object": "power_drill",
+  "units": "mm",
+  "extents_mm": [
+    184.36,
+    187.13,
+    57.66
+  ],
+  "vertices": 8193,
+  "faces": 16382,
+  "watertight": false,
+  "template_color_rgb": [
+    0.671,
+    0.286,
+    0.196
+  ],
+  "frame": "asset axes (Z up), origin at the bounding-box center",
+  "source": "NVIDIA Isaac Sim asset .../Props/YCB/Axis_Aligned/035_power_drill.usd (exported at native size)"
+}

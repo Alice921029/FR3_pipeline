@@ -1,0 +1,19 @@
+{
+  "object": "cookie_box",
+  "units": "mm",
+  "extents_mm": [
+    163.67,
+    213.37,
+    73.04
+  ],
+  "vertices": 8194,
+  "faces": 16384,
+  "watertight": true,
+  "template_color_rgb": [
+    0.882,
+    0.286,
+    0.255
+  ],
+  "frame": "asset axes (Z up), origin at the bounding-box center",
+  "source": "NVIDIA Isaac Sim asset .../Props/YCB/Axis_Aligned/003_cracker_box.usd (exported at native size)"
+}

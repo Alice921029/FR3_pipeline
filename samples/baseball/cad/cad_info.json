@@ -1,0 +1,19 @@
+{
+  "object": "baseball",
+  "units": "mm",
+  "extents_mm": [
+    87.34,
+    87.46,
+    87.78
+  ],
+  "vertices": 5762,
+  "faces": 11520,
+  "watertight": true,
+  "template_color_rgb": [
+    0.855,
+    0.839,
+    0.816
+  ],
+  "frame": "asset axes (Z up), origin at the bounding-box center",
+  "source": "NVIDIA Isaac Sim asset .../NVIDIA/dsready_content/nv_content/common_assets/props_general/ball_baseball_01/ball_baseball_01.usd (exported at native size)"
+}

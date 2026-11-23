@@ -1,0 +1,7 @@
+{
+  "t_err_mm": 2.29,
+  "rot_err_deg": 0.96,
+  "rot_err_plain_deg": 0.96,
+  "symmetry": "none",
+  "note": "Result of the 2026-11-22 run (FR3_pipeline v3, RTX 4060 Ti 16GB)"
+}

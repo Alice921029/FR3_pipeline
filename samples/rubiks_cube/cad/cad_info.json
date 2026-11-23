@@ -1,0 +1,19 @@
+{
+  "object": "rubiks_cube",
+  "units": "mm",
+  "extents_mm": [
+    72.19,
+    72.19,
+    72.25
+  ],
+  "vertices": 4576,
+  "faces": 9048,
+  "watertight": true,
+  "template_color_rgb": [
+    0.631,
+    0.624,
+    0.341
+  ],
+  "frame": "asset axes (Z up), origin at the bounding-box center",
+  "source": "NVIDIA Isaac Sim asset .../Props/Rubiks_Cube/rubiks_cube.usd (exported at native size)"
+}

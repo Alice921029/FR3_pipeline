@@ -1,2 +1,0 @@
-# The pinned Python dependencies are shared; Windows-named file is retained for compatibility.
--r sam6d-windows.txt
