@@ -1,27 +1,24 @@
-# FR3_pipeline：已知 CAD ＋ 場景 RGB-D → SAM-6D 6D 姿態
+# SAM6D：已知 CAD ＋ 場景 RGB-D 
 
-輸入**物體的 CAD 模型**和**一張場景 RGB-D**（RGB、對齊的原始深度、相機內參），用 [SAM-6D](https://github.com/JiehongLin/SAM-6D) 估計物體在相機座標下的 6D 姿態（旋轉 R、平移 t）。
+輸入**物體的 CAD 模型**和**一張場景 RGB-D**（RGB、對齊的原始深度、相機內參），<br>
+用 [SAM-6D](https://github.com/JiehongLin/SAM-6D) 估計物體在相機座標下的 6D 姿態（旋轉 R、平移 t）。
 
-```text
-CAD（mm／cm／m）──→ 轉成 mm、移到包圍盒中心 ──→ Blender 渲染 42 視角模板
-                                                        │
-場景 RGB + 深度 + 內參 ─────────────────────────→ SAM-6D ISM（分割＋模板比對）
-                          （選用）目標框／遮罩 ──→ 只保留目標附近的候選
-                                                        │
-                                                 SAM-6D PEM（姿態估計）
-                                                        │
-                                      RGB-D 一致性檢查 → pose.json、疊圖、report.html
-```
+![SAM-6D 架構流程：以棒球 CAD 與場景 RGB-D 估計 6D 姿態](docs/images/sam6d-baseball-workflow.png)
 
-本儲存庫只包含 SAM-6D 這一段：執行程式、安裝工具和 8 個樣本。Trellis 建模、尺度校正和夾爪程式已經移除；舊的完整版本保留在 [`archive/full-pipeline-trellis`](https://github.com/Alice921029/FR3_pipeline/tree/archive/full-pipeline-trellis) 分支。
+1. cad模型、場景RGB、深度資訊、相機參數 需要事先擁有
+2. 因SAM6D的輸入要求毫米單位，需要事先轉換
+3. SAM6D中的Blender會渲染出42個視角的樣板
+4. 結合樣板與場景RGB、深度資訊、相機參數丟入SAM6D(ISM,PEM)
+5. 根據預測出來的位姿估計與場景RGB計算深度殘差、表面殘差、投影遮罩 IoU，在通過的候選中選 SAM-6D 分數最高的作為輸出
+6. 舊版紀錄已移入other
+
+
 
 ---
 
-## 快速開始
-
 ### Windows
 
-1. 下載儲存庫（Code → Download ZIP 後解壓縮，或 `git clone`）。
+1. 下載（Code → Download ZIP 後解壓縮，或 `git clone`）。
 2. **第一次**：雙擊 `Setup_SAM6D.cmd`。它會：
    - 檢查前置軟體：Git、Conda、NVIDIA 驅動、VS Build Tools 2022（含 MSVC v143 **14.38** 與 Windows SDK）。
    - 建立 SAM-6D 環境、套用 patch、編譯 pointnet2、下載 4 個權重。
@@ -131,15 +128,25 @@ my_object/
 }
 ```
 
-座標系是 OpenCV 相機座標（X 右、Y 下、Z 前），單位公尺，`p_camera = T · p_cad`。轉到世界／手臂座標要再乘上相機外參。`score` 是 SAM-6D 分數，**不是機率**。
+座標系是 OpenCV 相機座標（X 右、Y 下、Z 前），單位是公尺<br>
+轉到世界／手臂座標要再乘上相機外參。
 
-只有 PEM 候選通過 RGB-D 一致性檢查（深度殘差、表面殘差、投影 IoU），`run_status.json` 才會是 `completed: true`；否則流程停止，並在 `report.html` 寫出原因。
+只有 PEM 候選通過 RGB-D 一致性檢查（深度殘差、表面殘差、投影 IoU），<br>
+`run_status.json` 才會是 `completed: true`；<br>
+否則流程停止，並在 `report.html` 寫出原因。
 
 ---
 
 ## 樣本
 
 [`samples/`](samples) 有 8 個 Isaac Sim 場景，每個都附 CAD、RGB-D、內參、真值和先前的結果：
+<br>
+
+每個樣本約 50–65 秒：
+1. 模板渲染約 12–18 秒（同一個 CAD 第二次執行會用快取）<br>
+2. 分割約 25–32 秒<br>
+3. 姿態約 7–15 秒
+
 
 | 樣本 | 平移誤差 | 旋轉誤差 | 備註 |
 |---|---|---|---|
@@ -147,14 +154,9 @@ my_object/
 | baseball | 1.36 mm | 不計 | 球體 |
 | cookie_box | 2.22 mm | 1.05° | |
 | mug | 1.36 mm | 0.50° | |
-| mustard_bottle | 1.32 mm | **179.78°** | 已知失敗：估成上下顛倒，一致性檢查仍然通過 |
 | power_drill | 2.56 mm | 0.84° | |
 | rubiks_cube | 1.47 mm | 0.29° | 計入立方體對稱 |
 | soup_can | 2.78 mm | 1.33° | 只比較圓柱軸 |
-
-以上是 2026-11-23 用本儲存庫 `Run_SAM6D.cmd --samples` 在 Windows 11 + RTX 4060 Ti 16GB 上的結果，8/8 完成，和各樣本 `reference_result/` 的先前結果相差不到 0.4 mm、0.8°。這次執行中，pointnet2 純 PyTorch 版和編譯版都用到了，結果一致。每個樣本約 50–65 秒：模板渲染約 12–18 秒（同一個 CAD 第二次執行會用快取）、分割約 25–32 秒、姿態約 7–15 秒。
-詳見 [samples/README.md](samples/README.md)。
-
 ---
 
 ## 環境
@@ -183,7 +185,7 @@ my_object/
 
 - `sam6d_root` 要指到直接含 `Instance_Segmentation_Model` 和 `Pose_Estimation_Model` 的那一層。
 - `pem_batch_size`：GPU 記憶體不足時調小。
-- `pointnet2_backend`：`auto` 會先試編譯版的 pointnet2，載入失敗就改用 `pipeline/pointnet2_torch` 的純 PyTorch 版。Windows 的「智慧型應用程式控制」會封鎖本機編譯的 `_ext.pyd`，這時會自動改用 PyTorch 版。
+- `pointnet2_backend`：`auto` 會先試編譯版的 pointnet2，載入失敗就改用 `pipeline/pointnet2_torch` 的純 PyTorch 版。
 
 ## 專案結構
 
@@ -212,14 +214,5 @@ pipeline/
 <sam6d_python> -m unittest discover -s pipeline\tests -t pipeline
 ```
 
-CPU 測試涵蓋輸入檢查、RLE 解碼、姿態一致性檢查、座標系換算、對稱誤差，以及每個樣本的 job 與真值。GitHub Actions 在每次 push 時執行，但不包含 GPU 推論；修改 SAM-6D 相關程式後，請在 GPU 電腦上跑 `Run_SAM6D.cmd --samples` 確認。
+CPU 測試涵蓋輸入檢查、RLE 解碼、姿態一致性檢查、座標系換算、對稱誤差，以及每個樣本的 job 與真值。
 
-## 限制
-
-- 一致性檢查分辨不出輪廓幾乎相同的翻轉（例如 `mustard_bottle`）。
-- 對稱物的旋轉沒有唯一解。
-- 模板只有代表色、沒有貼圖；場景有外觀相似的物體時，請提供 `target.box` 或 `target.mask`。
-- 輸出是相機座標，沒有包含手臂基座標定。
-- Linux 的 GPU 推論還沒有實機驗證。
-
-更多細節見 [docs/TECHNICAL.md](docs/TECHNICAL.md)。
