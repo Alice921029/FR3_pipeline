@@ -47,6 +47,27 @@ def main():
     folder = args.code / ("Pose_Estimation_Model" if args.mode == "pose" else "Instance_Segmentation_Model")
     os.chdir(folder)
     sys.path.insert(0, str(folder))
+    # Fixed seeds and no cuDNN autotuning in every mode, so the same RGB-D gives the same mask / pose.
+    # (PEM's run_inference_custom.py also seeds random/torch with cfg.rd_seed.)
+    import random
+    os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")   # deterministic cuBLAS (must be set before CUDA starts)
+    import numpy as np
+    import torch
+    random.seed(42)
+    np.random.seed(42)
+    torch.manual_seed(42)
+    torch.backends.cudnn.benchmark = False
+    torch.backends.cudnn.deterministic = True
+    # ISM / PEM sample CAD points with mesh.sample(); trimesh 4 then uses default_rng(None) (fresh entropy,
+    # np.random.seed does not reach it), so the same RGB-D gave a different pose each run. Default the seed to 0.
+    import trimesh
+    _sample_surface = trimesh.sample.sample_surface
+
+    def _seeded_sample_surface(mesh, count, face_weight=None, sample_color=False, seed=None):
+        return _sample_surface(mesh, count, face_weight=face_weight, sample_color=sample_color,
+                               seed=0 if seed is None else seed)
+
+    trimesh.sample.sample_surface = _seeded_sample_surface
     if args.mode == "mask":
         from PIL import Image
         import numpy as np
@@ -71,9 +92,6 @@ def main():
     if args.mode == "pose":
         backend = select_pointnet2(args.pointnet2)
         print("pointnet2 backend: " + backend, flush=True)
-        import torch
-        import numpy as np
-        np.random.seed(42)
         for sub in ("provider", "utils", "model", "model/pointnet2"):
             sys.path.insert(1 if backend == "torch" else 0, str(folder / sub))
         module = importlib.import_module("pose_estimation_model")
