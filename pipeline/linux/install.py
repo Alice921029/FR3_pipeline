@@ -113,7 +113,7 @@ def install(runtime, conda, settings_path):
         env = model_environment(python)
         env.update(CC=shutil.which("gcc-11"), CXX=shutil.which("g++-11"), MAX_JOBS="4", PYTHONIOENCODING="utf-8")
         run([python, "-m", "pip", "install", "pip==23.3.2", "setuptools==68.2.2", "wheel==0.41.3"], env)
-        run([python, "-m", "pip", "install", "torch==2.0.0", "torchvision==0.15.1", "xformers==0.0.18",
+        run([python, "-m", "pip", "install", "torch==2.0.0", "torchvision==0.15.1",
              "--index-url", "https://download.pytorch.org/whl/cu118"], env)
         run([python, "-m", "pip", "install", "-r", PIPELINE / "environment/sam6d-requirements.txt"], env)
         repository = runtime / "SAM-6D"
